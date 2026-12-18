@@ -15,8 +15,8 @@ from pathlib import Path
 from langchain_core.prompts import ChatPromptTemplate
 from langchain.tools import tool
 
-from audit import audit_invoice, create_audit_summary
-from database import (
+from audit_agent.rules.audit import audit_invoice, create_audit_summary
+from audit_agent.legacy.database import (
     get_all_invoices,
     get_failed_invoices,
     get_invoice_count,
@@ -28,8 +28,8 @@ from database import (
     search_invoices,
     _get_collection,
 )
-from ocr import extract_text_from_image
-from parser import parse_invoice_text, save_csv, save_json
+from audit_agent.extraction.ocr import extract_text_from_image
+from audit_agent.extraction.parser import parse_invoice_text, save_csv, save_json
 
 GROQ_MODEL = "llama-3.3-70b-versatile"
 

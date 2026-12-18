@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from audit import (
+from audit_agent.rules.audit import (
     HIGH_AMOUNT_LIMIT,
     TOTAL_TOLERANCE,
     audit_invoice,

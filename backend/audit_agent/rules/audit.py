@@ -22,10 +22,30 @@ ISSUE_PENALTIES = {
     "low": 5,
 }
 AUDIT_FLAG_ISSUES = {
-    "missing_gstin": ("gstin", "GSTIN is missing", "medium"),
-    "duplicate_candidate": ("duplicate", "Duplicate candidate detected", "high"),
-    "poor_ocr": ("ocr_quality", "Poor OCR quality detected", "medium"),
-    "future_date": ("date", "Future invoice date detected", "high"),
+    "missing_gstin": ("gstin", "GSTIN is missing", "medium", "GSTIN_MISSING"),
+    "duplicate_candidate": ("duplicate", "Duplicate candidate detected", "high", "DUPLICATE_INVOICE"),
+    "poor_ocr": ("ocr_quality", "Poor OCR quality detected", "medium", "POOR_OCR"),
+    "future_date": ("date", "Future invoice date detected", "high", "FUTURE_DATE"),
+}
+
+# Human-readable catalogue of every rule id this module can emit (used by the API/README).
+RULE_CATALOGUE = {
+    "MISSING_REQUIRED_FIELD": "A required field (invoice no, date, vendor, customer, GSTIN, classification, document type, amount, total) is empty.",
+    "GSTIN_MISSING": "The extraction flagged that no GSTIN was found.",
+    "GSTIN_FORMAT_INVALID": "GSTIN does not match the 15-character GSTIN structure.",
+    "GSTIN_CHECKSUM_INVALID": "GSTIN structure is valid but its 15th (check) character does not match the computed checksum.",
+    "FUTURE_DATE": "Invoice date is later than today.",
+    "DUPLICATE_INVOICE": "Invoice matches an already stored invoice by number, by vendor+date+amount+total, or by vendor+customer+line-item fingerprint.",
+    "LINE_ITEMS_SUBTOTAL_MISMATCH": "Sum of line-item amounts differs from the stated amount by more than the tolerance.",
+    "AMOUNT_NOT_POSITIVE": "Amount is zero or negative.",
+    "TOTAL_NOT_POSITIVE": "Total is zero or negative.",
+    "TOTAL_MISMATCH": "Total differs from (line items - discount + tax) by more than the tolerance.",
+    "POOR_OCR": "OCR/extraction quality was rated poor.",
+    "HIGH_VALUE": "Invoice amount exceeds the manual-approval threshold.",
+    "INVALID_DOCUMENT": "The file does not look like a valid invoice (no readable text, no vendor, no total, ...).",
+    "VENDOR_AMOUNT_ANOMALY": "Invoice total is more than 3x the vendor's own historical median.",
+    "VENDOR_FIRST_TIME_HIGH_VALUE": "First invoice ever seen from this vendor and it exceeds the first-time-vendor threshold.",
+    "VENDOR_GSTIN_CHANGED": "Known vendor now presents a GSTIN that differs from every GSTIN seen before.",
 }
 CRITICAL_FLAGS = {
     "future_date",
@@ -35,7 +55,8 @@ CRITICAL_FLAGS = {
 }
 
 
-def _add_issue(issues: list[dict], field: str, message: str, severity: str) -> None:
+def _add_issue(issues: list[dict], field: str, message: str, severity: str, rule: str = "UNSPECIFIED") -> None:
+    """Append an issue. `rule` is the stable id of the deterministic rule that fired."""
     if any(issue.get("field") == field and issue.get("message") == message for issue in issues):
         return
 
@@ -44,6 +65,7 @@ def _add_issue(issues: list[dict], field: str, message: str, severity: str) -> N
             "field": field,
             "message": message,
             "severity": severity,
+            "rule": rule,
         }
     )
 
@@ -117,7 +139,10 @@ def status_from_score(score: int, force_warning: bool = False, issue_count: int 
     return "failed"
 
 
-def audit_invoice(invoice_data: dict) -> dict:
+def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) -> dict:
+    """Run every deterministic rule. `extra_issues` lets the pipeline add context-dependent
+    findings (duplicates, vendor history) that need data outside the invoice itself; they are
+    scored and routed exactly like built-in issues."""
     issues = []
     audit_flags = invoice_data.get("audit_flags", [])
 
@@ -126,10 +151,10 @@ def audit_invoice(invoice_data: dict) -> dict:
 
     # Check critical fields with high severity
     if not invoice_data.get("invoice_no"):
-        _add_issue(issues, "invoice_no", "Invoice number is missing", "high")
+        _add_issue(issues, "invoice_no", "Invoice number is missing", "high", "MISSING_REQUIRED_FIELD")
     
     if not invoice_data.get("vendor"):
-        _add_issue(issues, "vendor", "Vendor name is missing", "high")
+        _add_issue(issues, "vendor", "Vendor name is missing", "high", "MISSING_REQUIRED_FIELD")
     
     # Check other required fields
     for field in REQUIRED_FIELDS:
@@ -137,7 +162,7 @@ def audit_invoice(invoice_data: dict) -> dict:
             continue  # Already checked above
         if not invoice_data.get(field):
             severity = "high" if field in ["date", "total"] else "medium"
-            _add_issue(issues, field, f"{field} is missing", severity)
+            _add_issue(issues, field, f"{field} is missing", severity, "MISSING_REQUIRED_FIELD")
 
     for flag in audit_flags:
         issue = AUDIT_FLAG_ISSUES.get(flag)
@@ -146,11 +171,11 @@ def audit_invoice(invoice_data: dict) -> dict:
 
     invoice_date = _parse_invoice_date(invoice_data.get("date"))
     if invoice_date and invoice_date > date.today():
-        _add_issue(issues, "date", "Future invoice date detected", "high")
+        _add_issue(issues, "date", "Future invoice date detected", "high", "FUTURE_DATE")
 
     gstin = str(invoice_data.get("gstin") or "").strip().upper()
     if gstin and not GSTIN_PATTERN.match(gstin):
-        _add_issue(issues, "gstin", "GSTIN format is invalid", "high")
+        _add_issue(issues, "gstin", "GSTIN format is invalid", "high", "GSTIN_FORMAT_INVALID")
 
     # Extract and normalize all amounts
     amount = _to_float(invoice_data.get("amount"))
@@ -191,13 +216,14 @@ def audit_invoice(invoice_data: dict) -> dict:
                 "items",
                 f"Line item subtotal {line_items_total:.2f} does not match stored amount {amount:.2f}",
                 "medium",
+                "LINE_ITEMS_SUBTOTAL_MISMATCH",
             )
 
     if amount <= 0:
-        _add_issue(issues, "amount", "Amount should be greater than zero", "high")
+        _add_issue(issues, "amount", "Amount should be greater than zero", "high", "AMOUNT_NOT_POSITIVE")
 
     if total <= 0:
-        _add_issue(issues, "total", "Total should be greater than zero", "high")
+        _add_issue(issues, "total", "Total should be greater than zero", "high", "TOTAL_NOT_POSITIVE")
 
     # Grand total must equal taxable + GST
     if total > 0 and abs(calculated_total - total) > TOTAL_TOLERANCE:
@@ -206,10 +232,11 @@ def audit_invoice(invoice_data: dict) -> dict:
             "total_mismatch",
             f"Total mismatch: expected {calculated_total:.2f} (taxable {calculated_taxable:.2f} + GST {tax:.2f}), found {total:.2f}",
             "high",
+            "TOTAL_MISMATCH",
         )
 
     if str(invoice_data.get("ocr_quality") or "").strip().lower() == "poor":
-        _add_issue(issues, "ocr_quality", "Poor OCR quality detected", "medium")
+        _add_issue(issues, "ocr_quality", "Poor OCR quality detected", "medium", "POOR_OCR")
 
     if amount > HIGH_AMOUNT_LIMIT:
         _add_issue(
@@ -223,7 +250,11 @@ def audit_invoice(invoice_data: dict) -> dict:
                 f"Verify purchase order and obtain manager approval before processing."
             ),
             "medium",
+            "HIGH_VALUE",
         )
+
+    for extra in extra_issues or []:
+        _add_issue(issues, extra["field"], extra["message"], extra["severity"], extra.get("rule", "UNSPECIFIED"))
 
     score = calculate_risk_score(issues)
     

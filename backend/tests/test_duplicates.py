@@ -5,7 +5,7 @@ MongoDB is replaced by mongomock; the matching logic itself is unchanged.
 import mongomock
 import pytest
 
-import database
+from audit_agent.legacy import database
 
 
 @pytest.fixture()
