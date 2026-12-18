@@ -9,6 +9,7 @@ from .db import connect
 from .extraction.llm import Extractor, make_groq_extractor
 from .repository import Repository
 from .services.audit_service import AuditService
+from .services.batch_service import BatchService
 from .services.review_service import ReviewService
 
 
@@ -18,6 +19,7 @@ class Container:
     repo: Repository
     audit: AuditService
     review: ReviewService
+    batches: BatchService
 
 
 def build_container(settings: Settings | None = None, db=None, extractor: Optional[Extractor] = None,
@@ -27,4 +29,5 @@ def build_container(settings: Settings | None = None, db=None, extractor: Option
     if extractor is None and settings.llm_enabled:
         extractor = make_groq_extractor(settings.groq_api_key, settings.groq_model)
     audit = AuditService(repo, settings, extractor=extractor, ocr=ocr)
-    return Container(settings=settings, repo=repo, audit=audit, review=ReviewService(repo, audit.deps))
+    return Container(settings=settings, repo=repo, audit=audit, review=ReviewService(repo, audit.deps),
+                     batches=BatchService(repo, audit))

@@ -1,0 +1,667 @@
+{
+  "date": "2026-12-18",
+  "defects_total": 32,
+  "defects_detected": 29,
+  "clean_total": 10,
+  "clean_correct": 10,
+  "groups": {
+    "seeded": {
+      "total": 24,
+      "ok": 24
+    },
+    "text": {
+      "total": 5,
+      "ok": 5
+    },
+    "adversarial": {
+      "total": 3,
+      "ok": 0
+    },
+    "clean": {
+      "total": 10,
+      "ok": 10
+    }
+  },
+  "results": [
+    {
+      "id": "dup-same-number",
+      "group": "seeded",
+      "defect": "duplicate",
+      "expected": [
+        "DUPLICATE_INVOICE"
+      ],
+      "fired": [
+        "DUPLICATE_INVOICE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "dup-same-vendor-date-amount",
+      "group": "seeded",
+      "defect": "duplicate",
+      "expected": [
+        "DUPLICATE_INVOICE"
+      ],
+      "fired": [
+        "DUPLICATE_INVOICE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": "new number, same vendor+date+amount+total"
+    },
+    {
+      "id": "dup-content-fingerprint",
+      "group": "seeded",
+      "defect": "duplicate",
+      "expected": [
+        "DUPLICATE_INVOICE"
+      ],
+      "fired": [
+        "DUPLICATE_INVOICE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": "number, date and totals changed; same vendor, customer and items"
+    },
+    {
+      "id": "total-forgot-tax",
+      "group": "seeded",
+      "defect": "total mismatch",
+      "expected": [
+        "TOTAL_MISMATCH"
+      ],
+      "fired": [
+        "TOTAL_MISMATCH"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "total-inflated",
+      "group": "seeded",
+      "defect": "total mismatch",
+      "expected": [
+        "TOTAL_MISMATCH"
+      ],
+      "fired": [
+        "TOTAL_MISMATCH"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "total-ignores-discount",
+      "group": "seeded",
+      "defect": "total mismatch",
+      "expected": [
+        "TOTAL_MISMATCH"
+      ],
+      "fired": [
+        "TOTAL_MISMATCH"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "items-subtotal-differs",
+      "group": "seeded",
+      "defect": "line items vs amount",
+      "expected": [
+        "LINE_ITEMS_SUBTOTAL_MISMATCH"
+      ],
+      "fired": [
+        "LINE_ITEMS_SUBTOTAL_MISMATCH",
+        "TOTAL_MISMATCH"
+      ],
+      "unexpected": [
+        "TOTAL_MISMATCH"
+      ],
+      "audit_status": "failed",
+      "risk_score": 65,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "gstin-too-short",
+      "group": "seeded",
+      "defect": "invalid GSTIN (format)",
+      "expected": [
+        "GSTIN_FORMAT_INVALID"
+      ],
+      "fired": [
+        "GSTIN_FORMAT_INVALID"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "gstin-letters-in-digit-slots",
+      "group": "seeded",
+      "defect": "invalid GSTIN (format)",
+      "expected": [
+        "GSTIN_FORMAT_INVALID"
+      ],
+      "fired": [
+        "GSTIN_FORMAT_INVALID"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "gstin-transposed-digits",
+      "group": "seeded",
+      "defect": "invalid GSTIN (checksum)",
+      "expected": [
+        "GSTIN_CHECKSUM_INVALID"
+      ],
+      "fired": [
+        "GSTIN_CHECKSUM_INVALID"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "gstin-placeholder",
+      "group": "seeded",
+      "defect": "invalid GSTIN (checksum)",
+      "expected": [
+        "GSTIN_CHECKSUM_INVALID"
+      ],
+      "fired": [
+        "GSTIN_CHECKSUM_INVALID"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "future-date-next-month",
+      "group": "seeded",
+      "defect": "future date",
+      "expected": [
+        "FUTURE_DATE"
+      ],
+      "fired": [
+        "FUTURE_DATE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "future-date-2099",
+      "group": "seeded",
+      "defect": "future date",
+      "expected": [
+        "FUTURE_DATE"
+      ],
+      "fired": [
+        "FUTURE_DATE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "missing-invoice-no",
+      "group": "seeded",
+      "defect": "missing field",
+      "expected": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "fired": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "missing-vendor",
+      "group": "seeded",
+      "defect": "missing field",
+      "expected": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "fired": [
+        "INVALID_DOCUMENT",
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "unexpected": [
+        "INVALID_DOCUMENT"
+      ],
+      "audit_status": "failed",
+      "risk_score": 50,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "missing-date",
+      "group": "seeded",
+      "defect": "missing field",
+      "expected": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "fired": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "missing-total",
+      "group": "seeded",
+      "defect": "missing field",
+      "expected": [
+        "TOTAL_NOT_POSITIVE"
+      ],
+      "fired": [
+        "INVALID_DOCUMENT",
+        "MISSING_REQUIRED_FIELD",
+        "TOTAL_NOT_POSITIVE"
+      ],
+      "unexpected": [
+        "INVALID_DOCUMENT",
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "audit_status": "failed",
+      "risk_score": 25,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "missing-gstin",
+      "group": "seeded",
+      "defect": "missing field",
+      "expected": [
+        "GSTIN_MISSING"
+      ],
+      "fired": [
+        "GSTIN_MISSING",
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "unexpected": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "audit_status": "warning",
+      "risk_score": 80,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "missing-customer",
+      "group": "seeded",
+      "defect": "missing field",
+      "expected": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "fired": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 90,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "high-value",
+      "group": "seeded",
+      "defect": "high value",
+      "expected": [
+        "HIGH_VALUE"
+      ],
+      "fired": [
+        "HIGH_VALUE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 90,
+      "ok": true,
+      "note": "history of similar large invoices so only the high-value rule is in play"
+    },
+    {
+      "id": "poor-ocr",
+      "group": "seeded",
+      "defect": "poor OCR",
+      "expected": [
+        "POOR_OCR"
+      ],
+      "fired": [
+        "POOR_OCR"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 90,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "vendor-amount-spike",
+      "group": "seeded",
+      "defect": "vendor amount anomaly",
+      "expected": [
+        "VENDOR_AMOUNT_ANOMALY"
+      ],
+      "fired": [
+        "VENDOR_AMOUNT_ANOMALY"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 90,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "vendor-gstin-changed",
+      "group": "seeded",
+      "defect": "vendor GSTIN changed",
+      "expected": [
+        "VENDOR_GSTIN_CHANGED"
+      ],
+      "fired": [
+        "VENDOR_GSTIN_CHANGED"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "first-time-vendor-large",
+      "group": "seeded",
+      "defect": "first-time vendor, high value",
+      "expected": [
+        "VENDOR_FIRST_TIME_HIGH_VALUE"
+      ],
+      "fired": [
+        "VENDOR_FIRST_TIME_HIGH_VALUE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 90,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-plain",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-with-discount",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-multi-line",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-small",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-other-vendor",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-slash-date",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-at-high-value-limit",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-within-rounding-tolerance",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "clean-normal-for-known-vendor",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "text-clean",
+      "group": "clean",
+      "defect": "none",
+      "expected": [],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": true,
+      "note": "OCR text -> rule parser -> rules"
+    },
+    {
+      "id": "text-total-mismatch",
+      "group": "text",
+      "defect": "total mismatch",
+      "expected": [
+        "TOTAL_MISMATCH"
+      ],
+      "fired": [
+        "TOTAL_MISMATCH"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "text-future-date",
+      "group": "text",
+      "defect": "future date",
+      "expected": [
+        "FUTURE_DATE"
+      ],
+      "fired": [
+        "FUTURE_DATE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "text-bad-gstin-checksum",
+      "group": "text",
+      "defect": "invalid GSTIN (checksum)",
+      "expected": [
+        "GSTIN_CHECKSUM_INVALID"
+      ],
+      "fired": [
+        "GSTIN_CHECKSUM_INVALID"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "text-missing-invoice-no",
+      "group": "text",
+      "defect": "missing field",
+      "expected": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "fired": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "text-duplicate",
+      "group": "text",
+      "defect": "duplicate",
+      "expected": [
+        "DUPLICATE_INVOICE"
+      ],
+      "fired": [
+        "DUPLICATE_INVOICE"
+      ],
+      "unexpected": [],
+      "audit_status": "warning",
+      "risk_score": 75,
+      "ok": true,
+      "note": ""
+    },
+    {
+      "id": "adv-duplicate-vendor-respelled",
+      "group": "adversarial",
+      "defect": "duplicate (vendor name respelled)",
+      "expected": [
+        "DUPLICATE_INVOICE"
+      ],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": false,
+      "note": "exact/normalised vendor matching cannot link a respelled vendor"
+    },
+    {
+      "id": "adv-wrong-gst-rate-consistent",
+      "group": "adversarial",
+      "defect": "wrong GST rate (internally consistent)",
+      "expected": [
+        "TOTAL_MISMATCH"
+      ],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": false,
+      "note": "no rule checks the GST rate against HSN/SAC; arithmetic is consistent"
+    },
+    {
+      "id": "adv-fake-gstin-valid-checksum",
+      "group": "adversarial",
+      "defect": "fabricated GSTIN with a valid checksum",
+      "expected": [
+        "GSTIN_CHECKSUM_INVALID"
+      ],
+      "fired": [],
+      "unexpected": [],
+      "audit_status": "passed",
+      "risk_score": 100,
+      "ok": false,
+      "note": "needs a live GST-registry lookup"
+    }
+  ]
+}

@@ -38,6 +38,11 @@ class AuditService:
         return self._persist(state, filename=filename, actor=actor, batch_id=batch_id,
                              is_sample=False, source_path=file_path)
 
+    def audit_text(self, raw_text: str, filename: str, *, actor: str = "system", batch_id: str | None = None) -> dict:
+        """Audit OCR text that is already available: skips OCR, runs extraction + everything after."""
+        state = self._run({"filename": filename, "raw_text": raw_text})
+        return self._persist(state, filename=filename, actor=actor, batch_id=batch_id, is_sample=False)
+
     def audit_prefilled(self, *, raw_text: str, extracted: dict, filename: str, actor: str = "system",
                         batch_id: str | None = None, is_sample: bool = False) -> dict:
         """Audit already-extracted fields (sample mode, evaluation set, tests). OCR and LLM are
