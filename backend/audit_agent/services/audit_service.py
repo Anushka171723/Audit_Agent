@@ -1,0 +1,108 @@
+"""Audit orchestration. API route handlers call this; they contain no business logic."""
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Optional
+
+from ..config import Settings
+from ..extraction.llm import Extractor
+from ..repository import Repository
+from ..workflow.nodes import (
+    EXTRACTED_FIELDS, AuditState, Deps, checks_node, extract_node, fallback_node, ocr_node,
+    prepare_node, result_fields, route_after_extract, route_node,
+)
+
+
+def _default_ocr(path: str) -> str:
+    from ..extraction.ocr import extract_text_from_file
+    return extract_text_from_file(path)
+
+
+def _default_rule_parser(text: str) -> dict:
+    from ..extraction.parser import parse_invoice_text_with_rules
+    return parse_invoice_text_with_rules(text)
+
+
+class AuditService:
+    def __init__(self, repo: Repository, settings: Settings, *, extractor: Optional[Extractor] = None,
+                 ocr=None, rule_parser=None):
+        self.repo = repo
+        self.settings = settings
+        self.deps = Deps(repo=repo, settings=settings, extractor=extractor,
+                         ocr=ocr or _default_ocr, rule_parser=rule_parser or _default_rule_parser)
+
+    # ------------------------------------------------------------------ public API
+    def audit_file(self, file_path: str, filename: str, *, actor: str = "system",
+                   batch_id: str | None = None) -> dict:
+        state = self._run({"file_path": file_path, "filename": filename})
+        return self._persist(state, filename=filename, actor=actor, batch_id=batch_id,
+                             is_sample=False, source_path=file_path)
+
+    def audit_prefilled(self, *, raw_text: str, extracted: dict, filename: str, actor: str = "system",
+                        batch_id: str | None = None, is_sample: bool = False) -> dict:
+        """Audit already-extracted fields (sample mode, evaluation set, tests). OCR and LLM are
+        skipped; every deterministic step still runs."""
+        state = self._run({"filename": filename, "raw_text": raw_text, "extracted": copy.deepcopy(extracted),
+                           "extraction_method": "prefilled"})
+        return self._persist(state, filename=filename, actor=actor, batch_id=batch_id, is_sample=is_sample)
+
+    # ------------------------------------------------------------------ pipeline
+    def _run(self, state: AuditState) -> AuditState:
+        state = dict(state)
+        state.update(ocr_node(state, self.deps))
+        while True:
+            state.update(extract_node(state, self.deps))
+            nxt = route_after_extract(state)
+            if nxt == "fallback":
+                state.update(fallback_node(state, self.deps))
+                break
+            if nxt == "prepare":
+                break
+        state.update(prepare_node(state, self.deps))
+        state.update(checks_node(state, self.deps))
+        state.update(route_node(state, self.deps))
+        return state
+
+    # ------------------------------------------------------------------ persistence
+    def _persist(self, state: AuditState, *, filename: str, actor: str, batch_id: str | None,
+                 is_sample: bool, source_path: str | None = None) -> dict:
+        extracted = state["extracted"]
+        doc = {k: extracted.get(k) for k in EXTRACTED_FIELDS}
+        doc.update(result_fields(state))
+        doc.update({
+            "source_filename": filename,
+            "source_path": source_path,
+            "batch_id": batch_id,
+            "is_sample": is_sample,
+            "raw_text": state.get("raw_text", ""),
+            "extraction": {
+                "method": state.get("extraction_method"),
+                "attempts": state.get("extraction_attempts", 0),
+                "errors": state.get("extraction_errors", []),
+                "field_evidence": state.get("evidence", {}),
+            },
+            "carried_flags": state.get("carried_flags", []),
+            "original_extracted": {k: copy.deepcopy(extracted.get(k)) for k in EXTRACTED_FIELDS},
+            "corrections_count": 0,
+        })
+        doc = self.repo.insert_invoice(doc)
+        self.repo.add_event(
+            invoice_id=doc["_id"], actor=actor, action="audited", previous_status=None,
+            new_status=doc["review_status"], note="",
+            details={"audit_status": doc["audit_status"], "risk_score": doc["risk_score"],
+                     "rules_fired": sorted({i.get("rule", "") for i in doc["issues"]}),
+                     "extraction_method": state.get("extraction_method"),
+                     "duplicate_of": (doc.get("duplicate_of") or {}).get("invoice_id")},
+        )
+        return doc
+
+
+def save_upload(upload_dir: Path, filename: str, data: bytes) -> str:
+    """Store an uploaded file under a collision-proof name and return its path."""
+    import uuid
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c for c in Path(filename).name if c.isalnum() or c in "._-") or "upload"
+    path = upload_dir / f"{uuid.uuid4().hex[:12]}_{safe}"
+    path.write_bytes(data)
+    return str(path)
