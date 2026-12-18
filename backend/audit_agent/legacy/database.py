@@ -1,5 +1,7 @@
 import os
 import re
+import threading
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Optional
 
@@ -9,6 +11,7 @@ from pymongo.errors import PyMongoError
 
 
 _client: Optional[MongoClient] = None
+_inject_lock = threading.RLock()
 _last_database_error = ""
 
 
@@ -26,8 +29,26 @@ def get_database_error() -> str:
     return _last_database_error
 
 
+_injected_db = None
+
+
+@contextmanager
+def use_database(db):
+    """Temporarily point the legacy helpers at an existing database handle (used by the API's chat
+    endpoint so it reads the same store as the rest of the app, including the in-memory demo store)."""
+    global _injected_db
+    with _inject_lock:
+        previous, _injected_db = _injected_db, db
+        try:
+            yield
+        finally:
+            _injected_db = previous
+
+
 def get_database():
     """Return the configured MongoDB database instance."""
+    if _injected_db is not None:
+        return _injected_db
     uri = os.getenv("MONGODB_URI")
     if not uri:
         raise RuntimeError("MONGODB_URI is not set in environment")
