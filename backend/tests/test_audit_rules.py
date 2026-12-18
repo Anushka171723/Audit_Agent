@@ -56,7 +56,10 @@ def test_clean_invoice_passes_with_perfect_score():
 
 
 # ---------------------------------------------------------------- GSTIN (format only today)
-@pytest.mark.parametrize("gstin", [VALID_GSTIN, "29ABCDE1234F1Z5", "  27aapfu0939f1zv  "])
+# NOTE: "29ABCDE1234F1Z5" used to be listed here as valid. It is well-formed but its check
+# character is wrong (should be W), so since the checksum upgrade it is correctly rejected; see
+# tests/test_gstin.py. Replaced with a GSTIN whose checksum is valid.
+@pytest.mark.parametrize("gstin", [VALID_GSTIN, "29AAGCB7383J1Z4", "  27aapfu0939f1zv  "])
 def test_well_formed_gstin_is_accepted(gstin):
     assert "gstin" not in fields(audit_invoice(clean_invoice(gstin=gstin)))
 

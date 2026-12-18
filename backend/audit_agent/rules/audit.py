@@ -1,6 +1,8 @@
 import re
 from datetime import date, datetime
 
+from .gstin import check_character, validate_gstin
+
 
 REQUIRED_FIELDS = [
     "invoice_no",
@@ -176,6 +178,12 @@ def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) ->
     gstin = str(invoice_data.get("gstin") or "").strip().upper()
     if gstin and not GSTIN_PATTERN.match(gstin):
         _add_issue(issues, "gstin", "GSTIN format is invalid", "high", "GSTIN_FORMAT_INVALID")
+    elif gstin and validate_gstin(gstin) == "checksum":
+        _add_issue(
+            issues, "gstin",
+            f"GSTIN checksum digit is invalid (expected '{check_character(gstin[:14])}', found '{gstin[14]}')",
+            "high", "GSTIN_CHECKSUM_INVALID",
+        )
 
     # Extract and normalize all amounts
     amount = _to_float(invoice_data.get("amount"))

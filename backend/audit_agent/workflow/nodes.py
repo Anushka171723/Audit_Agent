@@ -17,6 +17,7 @@ from ..repository import Repository, vendor_key
 from ..rules.audit import audit_invoice
 from ..rules.duplicates import find_duplicate
 from ..rules.validity import invoice_validation_errors
+from ..rules.vendor import evaluate_vendor_rules
 from .review_state import AUTO_PASSED, AWAITING_REVIEW
 
 EXTRACTED_FIELDS = (
@@ -150,10 +151,6 @@ def prepare_node(state: AuditState, deps: Deps) -> dict:
 
 
 def _vendor_issues(extracted: dict, deps: Deps, exclude_id: Optional[str]) -> list[dict]:
-    try:
-        from ..rules.vendor import evaluate_vendor_rules
-    except ImportError:  # vendor intelligence not installed yet
-        return []
     history = deps.repo.vendor_history(vendor_key(extracted.get("vendor")), exclude_id)
     return evaluate_vendor_rules(extracted, history)
 
