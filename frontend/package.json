@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "e2e": "node e2e/walkthrough.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -21,6 +22,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
+    "playwright-core": "^1.66.1",
     "vite": "^8.4.3"
   }
 }

@@ -1,0 +1,194 @@
+# AI Invoice Audit Agent
+
+Upload invoices (PDF or image), extract their fields, run them through **deterministic audit rules**, score the risk, and route each one to **Passed / Warning / Failed**. Warning and Failed invoices wait in a **review queue** until a human approves, rejects, or requests a correction, and every action is written to a tamper-evident audit trail.
+
+> **Core principle: deterministic code decides validity; the LLM only extracts and explains.**
+> GST and financial checks, duplicate detection, vendor anomaly rules and risk scoring are plain, tested Python. The language model never decides whether an invoice is valid, and every finding names the exact rule that fired.
+
+![Review queue](docs/screenshots/review-queue.png)
+
+## What it does
+
+| Area | What you get |
+|---|---|
+| **Audit pipeline** | OCR (Tesseract) → field extraction (Groq LLM, with bounded retry on malformed output, falling back to a rule-based parser) → deterministic checks → risk score → route to Passed / Warning / Failed |
+| **Review queue** | Passed / Warning / Failed inbox. A reviewer can **Approve, Reject, or Request correction** with a note. Warning/Failed invoices stay "awaiting review" until someone acts |
+| **Audit trail** | Every audit, decision and field correction is stored as an append-only event (who, when, previous status, new status, note), shown as a timeline on the invoice |
+| **Corrections** | Fix extracted fields by hand; all checks re-run and the correction (before/after values, old/new score) is recorded |
+| **Vendor intelligence** | Per-vendor profile (invoice count, spend, average/median, GSTIN history, past issues) and three anomaly rules |
+| **GSTIN validation** | Format **and** the mod-36 checksum digit |
+| **Batch audit** | Upload many invoices at once and download one consolidated exception report (CSV) |
+| **Sample mode** | One click loads 10 labelled, fictional sample invoices through the real workflow, no upload and no API key needed |
+| **Evaluation** | A fixed set of invoices with known seeded defects; results are measured when you run it (see below) |
+| **Chat** | Ask about stored invoices, or about a single invoice, in plain language |
+
+## Architecture
+
+```
+React (Vite + Tailwind)  ──/api──▶  FastAPI  ──▶  service layer  ──▶  LangGraph workflows  ──▶  MongoDB
+                                    (thin routes,      (audit, review,      OCR ▸ extract ▸ checks ▸         (invoices,
+                                     no business        batch, chat,         score ▸ route                    audit_events,
+                                     logic)             report)              review: approve/reject/          batches)
+                                                                             request-correction/correct
+                                          Tesseract (OCR)   ·   Groq (extraction + chat phrasing only)
+```
+
+**Audit workflow (LangGraph):** `ocr → extract (retry loop) → [fallback] → prepare → checks → score → passed | warning | failed`
+
+- `extract` retries when the LLM returns malformed JSON (default 3 attempts, the error is fed back into the prompt). If it still fails, the deterministic rule parser is used and the invoice records `rule_parser_fallback`.
+- `prepare` gathers context: validity gate, duplicate lookup, vendor history, per-field evidence.
+- `checks` runs the rules; `score` computes the risk score and status; the three routing nodes set the review state.
+
+**Human approval is a workflow state.** A Warning/Failed invoice is stored with `review_status = awaiting_review`. A second LangGraph graph (guard → approve | reject | request_correction | correct) resumes it. Allowed transitions are a small, tested state machine: terminal states (approved, rejected, auto-passed) accept no further action. The durable record of the state is the invoice document in MongoDB, not an in-memory graph checkpoint, so it survives restarts.
+
+**Audit trail integrity.** Events are append-only at the application level (the repository exposes no update or delete for events), and each event stores a SHA-256 hash chained to the previous event of that invoice. `verify_event_chain` detects any edited event. This is tamper-*evidence*; it is not database-enforced immutability.
+
+## Audit rules
+
+Each issue returned by the API carries `rule`, `severity`, `field` and `message`.
+
+| Rule id | Severity | Fires when |
+|---|---|---|
+| `MISSING_REQUIRED_FIELD` | high for invoice no, vendor, date, total; medium for customer, GSTIN, classification, document type, amount | A required field is empty |
+| `GSTIN_MISSING` | medium | Extraction found no GSTIN |
+| `GSTIN_FORMAT_INVALID` | high | GSTIN is not the 15-character GSTIN structure |
+| `GSTIN_CHECKSUM_INVALID` | high | Structure is valid but the 15th (check) character does not match the mod-36 checksum |
+| `FUTURE_DATE` | high | Invoice date is after today |
+| `DUPLICATE_INVOICE` | high | Same invoice number, **or** same vendor + date + amount + total, **or** same vendor + customer + line-item fingerprint |
+| `TOTAL_MISMATCH` | high | Total differs from (line items − discount + tax) by more than ₹1.00 |
+| `LINE_ITEMS_SUBTOTAL_MISMATCH` | medium | Sum of line items differs from the stated amount by more than ₹1.00 |
+| `AMOUNT_NOT_POSITIVE` / `TOTAL_NOT_POSITIVE` | high | Amount / total is zero or negative |
+| `POOR_OCR` | medium | Extraction quality rated poor |
+| `HIGH_VALUE` | medium | Amount above ₹1,00,000 (manual approval threshold) |
+| `INVALID_DOCUMENT` | high, forces **Failed** | No readable text / not an invoice / no vendor / no total |
+| `VENDOR_AMOUNT_ANOMALY` | medium | Total is more than 3× the vendor's own median (needs ≥ 3 prior invoices) |
+| `VENDOR_FIRST_TIME_HIGH_VALUE` | medium | First invoice from a vendor and total above ₹50,000 |
+| `VENDOR_GSTIN_CHANGED` | high | Known vendor presents a GSTIN different from every GSTIN seen before |
+
+**Risk score:** starts at 100; −25 per high, −10 per medium, −5 per low issue; floored at 0.
+**Status:** 90+ and no issues → Passed; 70–89 → Warning; below 70 → Failed. Critical findings (future date, duplicate, missing invoice no./vendor/date) can never be Passed.
+
+Vendor history only includes that vendor's earlier, non-rejected invoices; a re-check after a correction sees only the history that existed when the invoice was first audited. Invoices flagged as duplicates are not counted as vendor spend.
+
+## Setup
+
+**Prerequisites:** Python 3.12+ (tested on 3.14.2), Node 20.19+ (tested on 24), and, for real OCR, [Tesseract](https://github.com/tesseract-ocr/tesseract) on `PATH`
+(Windows: install to `C:\Program Files\Tesseract-OCR`, which is auto-detected; macOS: `brew install tesseract`; Debian/Ubuntu: `sudo apt install tesseract-ocr`).
+
+### Backend
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                                   # then fill in only what you need
+uvicorn audit_agent.main:app_factory --factory --port 8000
+```
+
+All settings are environment variables you provide yourself (see `.env.example`; no key is ever hard-coded):
+
+| Variable | Purpose | If empty |
+|---|---|---|
+| `GROQ_API_KEY` | LLM field extraction and chat phrasing | Rule-based parser is used |
+| `MONGODB_URI` / `MONGODB_DB` | MongoDB connection | **Demo mode**: in-memory store, data lost on restart |
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173, proxies /api to :8000
+```
+
+### Try it with no keys and no uploads
+
+Start the backend and frontend as above, open <http://localhost:5173>, and click **Load sample invoices**. The samples are fictional, tagged `SAMPLE` everywhere, and exercise every rule. Extraction (OCR/LLM) is skipped for them; the rules, duplicate detection, vendor history and review workflow run for real. Note that if `MONGODB_URI` is set, the samples are written to that database.
+
+`data/invoice.jpg` is the original project's generic template invoice (placeholder company, PST/GST lines, no GSTIN). It is a handy file to upload once Tesseract is installed; expect missing-GSTIN findings. It has not been OCR'd in this verification because Tesseract was not available.
+
+## Tests
+
+```bash
+cd backend
+pip install pytest httpx          # or: pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+**173 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
+
+The first 57 tests were written against the original code *before* any refactoring and still pass. One of them (`test_well_formed_gstin_is_accepted`) listed the placeholder `29ABCDE1234F1Z5` as valid; it is well-formed but fails the checksum, so the test was updated when checksum validation was added.
+
+There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 173.
+
+## Evaluation
+
+`python -m audit_agent.evaluation` (from `backend/`) runs a fixed set of **synthetic** invoices through the real workflow and writes [`backend/eval_results/RESULTS.md`](backend/eval_results/RESULTS.md). It is also available in the UI (Reports page) and at `GET /api/evaluation`. Last run:
+
+| Group | Result |
+|---|---|
+| Seeded defects (duplicates, total mismatches, invalid GSTIN format/checksum, future dates, missing fields, high value, poor OCR, vendor anomalies) | **24 / 24** detected |
+| Defects entered as synthetic OCR text and run through the real rule parser | **5 / 5** detected |
+| Adversarial defects the rules are not designed to catch | **0 / 3** detected |
+| **All seeded defects** | **29 / 32** |
+| Clean invoices (false-positive check) | **10 / 10** passed with zero issues |
+
+"Detected" means the expected rule fired **and** the invoice was not routed to Passed. The three adversarial misses are kept in the totals on purpose: a duplicate whose vendor name is respelled, a wrong-but-internally-consistent GST rate, and a fabricated GSTIN that happens to have a valid checksum (that needs a live GST-registry lookup).
+
+**What this does not show:** these cases were written for this project and measure the deterministic rules, not accuracy on real-world invoices. The OCR engine (Tesseract) and the LLM are not exercised by the evaluation set.
+
+## Screenshots
+
+Captured from the running app in sample mode (all data is synthetic).
+
+| | |
+|---|---|
+| ![Upload and sample mode](docs/screenshots/upload-and-sample-mode.png) | ![Invoice detail](docs/screenshots/invoice-detail-before-correction.png) |
+| ![After correction](docs/screenshots/invoice-detail-after-correction.png) | ![Vendor intelligence](docs/screenshots/vendor-intelligence.png) |
+| ![Reports and evaluation](docs/screenshots/reports-and-evaluation.png) | |
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/invoices/audit` | Upload and audit one invoice |
+| GET | `/api/invoices?status=passed\|warning\|failed&review_status=&q=` | List / filter invoices |
+| GET | `/api/invoices/{id}` | Detail: findings, fields, extraction evidence, audit-trail events |
+| GET | `/api/review-queue` | Warning/Failed invoices awaiting a human |
+| POST | `/api/invoices/{id}/review` | `{action: approve\|reject\|request_correction, note}` |
+| POST | `/api/invoices/{id}/corrections` | `{updates: {field: value}, note}`: corrects fields and re-runs all checks |
+| GET | `/api/history` | Audit events across all invoices |
+| GET | `/api/vendors`, `/api/vendors/{key}`, `/api/vendors/anomalies` | Vendor profiles and anomaly flags |
+| POST | `/api/batches` | Upload many invoices; `GET /api/batches/{id}/report.csv` for the exception report |
+| GET | `/api/reports/exceptions.csv[?unresolved_only=true]` | Consolidated exception report |
+| GET / POST | `/api/samples`, `/api/samples/load` | Sample mode |
+| GET | `/api/evaluation` | Run the evaluation set |
+| POST | `/api/chat` | Ask about stored invoices or one invoice |
+| GET | `/api/rules`, `/api/health` | Rule catalogue, status |
+
+Interactive docs at <http://localhost:8000/docs> while the backend runs.
+
+## Project layout
+
+```
+backend/audit_agent/
+  api/            thin FastAPI routers (no business logic)
+  services/       audit, review, batch, chat, report services
+  workflow/       LangGraph graphs (audit + review), pipeline nodes, review state machine
+  rules/          audit.py (core rules + scoring), gstin.py, duplicates.py, vendor.py, validity.py
+  extraction/     ocr.py, parser.py (rule parser + Groq prompt), llm.py (retry), evidence.py
+  evaluation/     fixed evaluation set and runner
+  repository.py   the only module that touches MongoDB (hash-chained events)
+  legacy/         original chat and database helpers, kept for the chat feature
+backend/tests/    173 tests
+frontend/         React + Vite + Tailwind UI
+docs/screenshots/ screenshots used above
+```
+
+## Known limitations and honest notes
+
+- **No authentication.** The reviewer name is a self-declared label (header / the "Your name" box) recorded as-is in the audit trail. Roles and logins are out of scope.
+- **Per-field extraction confidence is not provided.** Neither Tesseract (via `image_to_string`) nor the Groq chat API returns a trustworthy per-field probability, so none is shown. The UI instead shows a *grounding check*: whether each extracted value can be located in the OCR text (found / not found / not extracted / entered by reviewer).
+- **Verified here with mocks, not live:** Groq extraction and chat (scripted fakes; no key was available), a real MongoDB server (`mongomock` for tests, in-memory demo store for the manual run), and Tesseract OCR (not installed on the machine used for verification, so the upload-an-image path was exercised with a fake OCR). Those code paths are written but unproven against the real services.
+- **Rule limits.** There is no GST-registry lookup, no HSN/SAC-to-rate validation, and no state-code check on the GSTIN. Vendors are matched on a normalised name, so a respelled vendor will not be linked to earlier history.
+- **Dropped with Streamlit:** the natural-language "generate an invoice from a description" feature and the per-invoice PDF/CSV download of the old UI, plus the old command-line entry point. (`parse_natural_language_invoice` still exists in `extraction/parser.py` but nothing calls it.)
+- **Not included:** Docker, docker-compose and CI workflows (deliberately deferred).
