@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import invoices
+from .api import invoices, review
 from .container import Container, build_container
 
 
@@ -16,6 +16,7 @@ def create_app(container: Container | None = None) -> FastAPI:
         allow_methods=["*"], allow_headers=["*"],
     )
     app.include_router(invoices.router)
+    app.include_router(review.router)
     return app
 
 

@@ -109,7 +109,8 @@ class Repository:
         if audit_status:
             q["audit_status"] = audit_status
         if review_status:
-            q["review_status"] = review_status
+            values = [v for v in review_status.split(",") if v]
+            q["review_status"] = values[0] if len(values) == 1 else {"$in": values}
         if batch_id:
             q["batch_id"] = batch_id
         if vendor_key_:

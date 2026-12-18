@@ -77,15 +77,15 @@ def coerce_updates(updates: dict) -> dict:
     clean: dict[str, Any] = {}
     for key, value in updates.items():
         if key not in CORRECTABLE_FIELDS:
-            raise TransitionError(f"Field '{key}' cannot be corrected. Allowed: {sorted(CORRECTABLE_FIELDS)}")
+            raise TransitionError(f"Field '{key}' cannot be corrected. Allowed: {sorted(CORRECTABLE_FIELDS)}", 422)
         if key in NUMERIC_FIELDS:
             try:
                 clean[key] = float(value) if value not in (None, "") else 0.0
             except (TypeError, ValueError) as error:
-                raise TransitionError(f"Field '{key}' must be a number.") from error
+                raise TransitionError(f"Field '{key}' must be a number.", 422) from error
         elif key == "items":
             if not isinstance(value, list) or not all(isinstance(i, dict) for i in value):
-                raise TransitionError("Field 'items' must be a list of objects.")
+                raise TransitionError("Field 'items' must be a list of objects.", 422)
             clean[key] = value
         else:
             clean[key] = str(value or "").strip()
@@ -104,11 +104,11 @@ def build_review_graph(deps: Deps):
     def apply_corrections(state: ReviewState) -> dict:
         updates = coerce_updates(state.get("updates") or {})
         if not updates:
-            raise TransitionError("No field changes were provided.")
+            raise TransitionError("No field changes were provided.", 422)
         extracted = copy.deepcopy(state["extracted"])
         changed = {k: {"from": extracted.get(k), "to": v} for k, v in updates.items() if extracted.get(k) != v}
         if not changed:
-            raise TransitionError("The submitted values are identical to the current ones.")
+            raise TransitionError("The submitted values are identical to the current ones.", 422)
         extracted.update(updates)
         return {"extracted": extracted, "changed_fields": changed, "extraction_method": "manual_correction",
                 "evidence": None, "exclude_id": state["exclude_id"]}

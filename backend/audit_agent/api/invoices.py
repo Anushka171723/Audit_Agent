@@ -17,8 +17,10 @@ ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp", "
 AUDIT_STATUSES = {"passed", "warning", "failed"}
 
 
-def actor_name(x_reviewer: Optional[str]) -> str:
-    return (x_reviewer or "reviewer").strip()[:80] or "reviewer"
+def actor_name(x_reviewer: Optional[str], default: str = "reviewer") -> str:
+    """Who performed an action. There is no authentication: this is a self-declared label taken
+    from the X-Reviewer header / request body, recorded in the audit trail as-is."""
+    return (x_reviewer or default).strip()[:80] or default
 
 
 @router.get("/health")
@@ -61,7 +63,7 @@ def audit_upload(c: Container, filename: str, data: bytes, actor: str, batch_id:
 async def audit_invoice_upload(file: UploadFile = File(...), x_reviewer: Optional[str] = Header(None),
                                c: Container = Depends(get_container)):
     data = await read_validated_upload(file, c)
-    doc = audit_upload(c, file.filename or "upload", data, actor_name(x_reviewer))
+    doc = audit_upload(c, file.filename or "upload", data, actor_name(x_reviewer, "uploader"))
     return invoice_detail(doc, c.repo)
 
 
