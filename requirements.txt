@@ -1,0 +1,10 @@
+streamlit
+pymongo
+langchain
+langchain-core
+langchain-groq
+pydantic
+python-dotenv
+Pillow
+PyMuPDF
+pytesseract
