@@ -180,3 +180,34 @@ def test_state_machine_direct():
     with pytest.raises(TransitionError):
         check_transition("approved", "approve", audit_status="warning", note="x")
     check_transition("correction_requested", "correct", audit_status="warning", note="")
+
+
+# ------------------------------------------------------------------ re-check context (regression)
+def _distinct(no, product, **kw):
+    return clean_invoice(invoice_no=no, items=[{"product": product, "quantity": 1, "unit_price": 1000.0, "amount": 1000.0}], **kw)
+
+
+def test_recheck_ignores_invoices_audited_after_this_one_for_vendor_history(client):
+    """Found in the browser walk-through: correcting an earlier invoice was judged against a LATER
+    invoice with a different GSTIN and wrongly raised VENDOR_GSTIN_CHANGED."""
+    first = upload(client, _distinct("A-1", "alpha", total=1.0)).json()              # TOTAL_MISMATCH only
+    assert "VENDOR_GSTIN_CHANGED" not in first["rules_fired"]
+    later = upload(client, _distinct("A-2", "beta", gstin="29AAGCB7383J1Z4")).json()  # later, other GSTIN
+    assert "VENDOR_GSTIN_CHANGED" in later["rules_fired"]                             # correct for the later one
+    fixed = client.post(f"/api/invoices/{first['id']}/corrections", json={"updates": {"total": 1180.0}}).json()
+    assert "VENDOR_GSTIN_CHANGED" not in fixed["rules_fired"]
+    assert fixed["audit_status"] == "passed"
+
+
+def test_recheck_does_not_flag_the_original_as_a_duplicate_of_its_later_copy(client):
+    original = upload(client, _distinct("D-1", "same", total=1.0)).json()
+    copy = upload(client, _distinct("D-1", "same")).json()
+    assert "DUPLICATE_INVOICE" in copy["rules_fired"]
+    fixed = client.post(f"/api/invoices/{original['id']}/corrections", json={"updates": {"total": 1180.0}}).json()
+    assert "DUPLICATE_INVOICE" not in fixed["rules_fired"]
+
+
+def test_invoices_are_listed_newest_first_even_within_the_same_second(client):
+    for n in range(4):
+        upload(client, _distinct(f"N-{n}", f"item{n}"))
+    assert [i["invoice_no"] for i in client.get("/api/invoices").json()["items"]] == ["N-3", "N-2", "N-1", "N-0"]

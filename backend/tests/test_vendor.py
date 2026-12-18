@@ -140,3 +140,13 @@ def test_rejected_invoices_do_not_poison_the_vendor_baseline(client):
     client.post(f"/api/invoices/{huge['id']}/review", json={"action": "reject", "note": "typo in total"})
     profile = client.get("/api/vendors/Acme Supplies Pvt Ltd").json()
     assert profile["invoice_count"] == 3 and profile["max_amount"] == 1000
+
+
+def test_flagged_duplicates_are_not_counted_as_spend():
+    invoices = [
+        {"total": 1000, "issues": []},
+        {"total": 1000, "issues": [{"rule": "DUPLICATE_INVOICE"}]},
+    ]
+    p = vendor_profile("V", invoices)
+    assert p["invoice_count"] == 2 and p["total_spend"] == 1000 and p["average_amount"] == 1000
+    assert p["duplicates_excluded_from_spend"] == 1

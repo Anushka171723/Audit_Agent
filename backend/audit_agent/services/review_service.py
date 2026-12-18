@@ -29,7 +29,8 @@ class ReviewService:
             "current_review_status": doc["review_status"], "current_audit_status": doc["audit_status"],
             "extracted": {k: copy.deepcopy(doc.get(k)) for k in EXTRACTED_FIELDS} | {"audit_flags": []},
             "raw_text": doc.get("raw_text", ""), "carried_flags": doc.get("carried_flags", []),
-            "exclude_id": invoice_id, "extraction_method": doc.get("extraction", {}).get("method"),
+            "exclude_id": invoice_id, "before_seq": doc.get("ingest_seq"),
+            "extraction_method": doc.get("extraction", {}).get("method"),
         }
         result = self.graph.invoke(state)  # raises TransitionError for illegal / invalid requests
 

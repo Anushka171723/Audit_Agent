@@ -77,6 +77,10 @@ class Repository:
         doc.setdefault("created_at", now)
         doc["updated_at"] = now
         doc["vendor_key"] = vendor_key(doc.get("vendor"))
+        # Monotonic ingest order. created_at only has one-second resolution and ties inside a batch,
+        # so "was this invoice audited before that one?" is decided by ingest_seq.
+        last = self.invoices.find_one({}, sort=[("ingest_seq", -1)])
+        doc["ingest_seq"] = (last.get("ingest_seq", 0) + 1) if last else 1
         self.invoices.insert_one(doc)
         return doc
 
@@ -95,7 +99,7 @@ class Repository:
                       is_sample: bool | None = None, query: str | None = None,
                       skip: int = 0, limit: int = 100) -> list[dict]:
         return list(self._find(audit_status, review_status, batch_id, vendor_key_, is_sample, query)
-                    .sort("created_at", -1).skip(skip).limit(limit))
+                    .sort("ingest_seq", -1).skip(skip).limit(limit))
 
     def count_invoices(self, **filters) -> int:
         return self.invoices.count_documents(self._query(**{
@@ -133,9 +137,11 @@ class Repository:
         counts["total"] = self.invoices.count_documents({})
         return counts
 
-    def duplicate_candidates(self, record: dict, exclude_id: str | None = None) -> list[dict]:
+    def duplicate_candidates(self, record: dict, exclude_id: str | None = None,
+                             before_seq: int | None = None) -> list[dict]:
         """Stored invoices that could be duplicates of `record` (same number or same vendor).
-        Rejected invoices are not considered duplicate targets."""
+        Rejected invoices are not considered duplicate targets. `before_seq` limits the search to
+        invoices ingested earlier (used when re-checking an already stored invoice)."""
         clauses: list[dict] = []
         invoice_no = str(record.get("invoice_no") or "").strip()
         if invoice_no:
@@ -148,16 +154,21 @@ class Repository:
         query: dict = {"$or": clauses, "review_status": {"$ne": "rejected"}}
         if exclude_id:
             query["_id"] = {"$ne": exclude_id}
-        return list(self.invoices.find(query).sort("created_at", 1))
+        if before_seq is not None:
+            query["ingest_seq"] = {"$lt": before_seq}
+        return list(self.invoices.find(query).sort("ingest_seq", 1))
 
-    def vendor_history(self, key: str, exclude_id: str | None = None) -> list[dict]:
-        """Prior, non-rejected invoices of a vendor (used as the baseline for anomaly rules)."""
+    def vendor_history(self, key: str, exclude_id: str | None = None,
+                       before_seq: int | None = None) -> list[dict]:
+        """Prior, non-rejected invoices of a vendor (the baseline for anomaly rules), oldest first."""
         if not key:
             return []
         query: dict = {"vendor_key": key, "review_status": {"$ne": "rejected"}}
         if exclude_id:
             query["_id"] = {"$ne": exclude_id}
-        return list(self.invoices.find(query).sort("created_at", 1))
+        if before_seq is not None:
+            query["ingest_seq"] = {"$lt": before_seq}
+        return list(self.invoices.find(query).sort("ingest_seq", 1))
 
     def all_vendor_keys(self) -> list[str]:
         return sorted(k for k in self.invoices.distinct("vendor_key") if k)

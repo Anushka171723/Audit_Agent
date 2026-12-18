@@ -111,7 +111,8 @@ def build_review_graph(deps: Deps):
             raise TransitionError("The submitted values are identical to the current ones.", 422)
         extracted.update(updates)
         return {"extracted": extracted, "changed_fields": changed, "extraction_method": "manual_correction",
-                "evidence": None, "exclude_id": state["exclude_id"]}
+                "evidence": None, "exclude_id": state["exclude_id"],
+                "before_seq": state["before_seq"]}
 
     b = StateGraph(ReviewState)
     b.add_node("guard", guard)

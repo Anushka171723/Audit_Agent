@@ -2,7 +2,6 @@
 analytics, current-invoice Q&A). The LLM only phrases answers; it never decides validity."""
 from __future__ import annotations
 
-from ..legacy import chat as legacy_chat
 from ..legacy import database as legacy_db
 from ..rules.audit import create_audit_summary
 from ..workflow.nodes import EXTRACTED_FIELDS
@@ -14,6 +13,8 @@ class ChatService:
         self.settings = settings
 
     def answer(self, question: str, invoice_id: str | None = None) -> dict:
+        from ..legacy import chat as legacy_chat  # imported lazily: pulls in LangChain, slow to load
+
         use_llm = self.settings.llm_enabled
         invoice = self.repo.get_invoice(invoice_id) if invoice_id else None
         if invoice_id and invoice is None:

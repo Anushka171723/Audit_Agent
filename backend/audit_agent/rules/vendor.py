@@ -61,7 +61,10 @@ def evaluate_vendor_rules(current: dict, history: list[dict]) -> list[dict]:
 
 def vendor_profile(name: str, invoices: list[dict]) -> dict:
     """Summary of a vendor from all of its stored (non-rejected) invoices, oldest first."""
-    totals = [t for t in (_num(i.get("total")) for i in invoices) if t > 0]
+    # A stored invoice flagged as a duplicate is the same spend counted twice: keep it out of the money.
+    is_dup = lambda inv: any(x.get("rule") == "DUPLICATE_INVOICE" for x in inv.get("issues", []))  # noqa: E731
+    counted = [i for i in invoices if not is_dup(i)]
+    totals = [t for t in (_num(i.get("total")) for i in counted) if t > 0]
     gstins: dict[str, dict] = {}
     for inv in invoices:
         g = _gstin(inv.get("gstin"))
@@ -81,6 +84,7 @@ def vendor_profile(name: str, invoices: list[dict]) -> dict:
     return {
         "vendor": name,
         "invoice_count": len(invoices),
+        "duplicates_excluded_from_spend": len(invoices) - len(counted),
         "total_spend": round(sum(totals), 2),
         "average_amount": round(sum(totals) / len(totals), 2) if totals else 0.0,
         "median_amount": round(median(totals), 2) if totals else 0.0,

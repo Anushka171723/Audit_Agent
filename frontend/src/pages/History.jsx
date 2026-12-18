@@ -1,0 +1,53 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api'
+import { useAsync } from '../hooks'
+import { dateTime, label } from '../format'
+import { Card, Empty, ErrorBox, PageHeader, Spinner, Td, Th } from '../components/ui'
+
+const ACTIONS = ['audited', 'approved', 'rejected', 'correction_requested', 'fields_corrected']
+const PAGE = 50
+
+export default function History() {
+  const [action, setAction] = useState('')
+  const [page, setPage] = useState(0)
+  const { data, error, loading } = useAsync(() => api.history({ action, skip: page * PAGE, limit: PAGE }), [action, page])
+
+  return (
+    <>
+      <PageHeader title="Audit history" subtitle="Every audit, decision and correction across all invoices. Events are append-only and hash-chained.">
+        <select value={action} onChange={(e) => { setAction(e.target.value); setPage(0) }} className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm" aria-label="Filter by action">
+          <option value="">All actions</option>
+          {ACTIONS.map((a) => <option key={a} value={a}>{label(a)}</option>)}
+        </select>
+      </PageHeader>
+      <Card className="!p-0">
+        {loading ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorBox message={error} /></div> : data.items.length === 0 ? <Empty>No events yet.</Empty> : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200">
+              <thead className="bg-slate-50"><tr><Th>When</Th><Th>Invoice</Th><Th>Action</Th><Th>By</Th><Th>Status change</Th><Th>Note</Th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.items.map((e) => (
+                  <tr key={e.id} className="hover:bg-slate-50">
+                    <Td className="whitespace-nowrap text-slate-500">{dateTime(e.timestamp)}</Td>
+                    <Td><Link className="font-medium text-indigo-700 hover:underline" to={`/invoices/${e.invoice_id}`}>{e.invoice_no || e.invoice_id.slice(0, 8)}</Link><div className="text-xs text-slate-500">{e.vendor}</div></Td>
+                    <Td>{label(e.action)}</Td><Td>{e.actor}</Td>
+                    <Td className="whitespace-nowrap text-slate-600">{e.previous_status ? `${label(e.previous_status)} → ` : ''}{label(e.new_status)}</Td>
+                    <Td className="max-w-sm text-slate-600">{e.note}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      {data && data.total > PAGE && (
+        <div className="mt-3 flex items-center justify-between text-sm text-slate-600">
+          <button disabled={page === 0} onClick={() => setPage(page - 1)} className="disabled:opacity-40">← Newer</button>
+          <span>{page * PAGE + 1}–{Math.min((page + 1) * PAGE, data.total)} of {data.total}</span>
+          <button disabled={(page + 1) * PAGE >= data.total} onClick={() => setPage(page + 1)} className="disabled:opacity-40">Older →</button>
+        </div>
+      )}
+    </>
+  )
+}

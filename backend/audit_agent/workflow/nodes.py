@@ -33,6 +33,7 @@ class AuditState(TypedDict, total=False):
     raw_text: str
     extracted: dict
     exclude_id: str
+    before_seq: int
     # extraction bookkeeping
     extraction_method: str
     extraction_attempts: int
@@ -130,11 +131,11 @@ def prepare_node(state: AuditState, deps: Deps) -> dict:
         else invoice_validation_errors(extracted, raw_text)
 
     # Duplicate detection against stored invoices (pure rule, candidates from the repository)
-    duplicate = find_duplicate(extracted, deps.repo.duplicate_candidates(extracted, exclude_id))
+    duplicate = find_duplicate(extracted, deps.repo.duplicate_candidates(extracted, exclude_id, state.get("before_seq")))
     if duplicate and "duplicate_candidate" not in extracted["audit_flags"]:
         extracted["audit_flags"].append("duplicate_candidate")
 
-    vendor_issues = _vendor_issues(extracted, deps, exclude_id)
+    vendor_issues = _vendor_issues(extracted, deps, exclude_id, state.get("before_seq"))
     evidence = state.get("evidence") or field_evidence(extracted, raw_text)
 
     return {
@@ -150,8 +151,8 @@ def prepare_node(state: AuditState, deps: Deps) -> dict:
     }
 
 
-def _vendor_issues(extracted: dict, deps: Deps, exclude_id: Optional[str]) -> list[dict]:
-    history = deps.repo.vendor_history(vendor_key(extracted.get("vendor")), exclude_id)
+def _vendor_issues(extracted: dict, deps: Deps, exclude_id: Optional[str], before_seq: Optional[int]) -> list[dict]:
+    history = deps.repo.vendor_history(vendor_key(extracted.get("vendor")), exclude_id, before_seq)
     return evaluate_vendor_rules(extracted, history)
 
 
