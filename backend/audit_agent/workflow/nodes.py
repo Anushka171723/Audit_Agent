@@ -17,13 +17,7 @@ from ..repository import Repository, vendor_key
 from ..rules.audit import audit_invoice
 from ..rules.duplicates import find_duplicate
 from ..rules.validity import invoice_validation_errors
-
-# Review states (the human-approval workflow state).
-AUTO_PASSED = "auto_passed"
-AWAITING_REVIEW = "awaiting_review"
-APPROVED = "approved"
-REJECTED = "rejected"
-CORRECTION_REQUESTED = "correction_requested"
+from .review_state import AUTO_PASSED, AWAITING_REVIEW
 
 EXTRACTED_FIELDS = (
     "document_type", "invoice_no", "date", "vendor", "customer_name", "gstin", "category",

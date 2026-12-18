@@ -8,10 +8,8 @@ from typing import Optional
 from ..config import Settings
 from ..extraction.llm import Extractor
 from ..repository import Repository
-from ..workflow.nodes import (
-    EXTRACTED_FIELDS, AuditState, Deps, checks_node, extract_node, fallback_node, ocr_node,
-    prepare_node, result_fields, route_after_extract, route_node,
-)
+from ..workflow.graph import build_audit_graph
+from ..workflow.nodes import EXTRACTED_FIELDS, AuditState, Deps, result_fields
 
 
 def _default_ocr(path: str) -> str:
@@ -31,6 +29,7 @@ class AuditService:
         self.settings = settings
         self.deps = Deps(repo=repo, settings=settings, extractor=extractor,
                          ocr=ocr or _default_ocr, rule_parser=rule_parser or _default_rule_parser)
+        self.graph = build_audit_graph(self.deps)
 
     # ------------------------------------------------------------------ public API
     def audit_file(self, file_path: str, filename: str, *, actor: str = "system",
@@ -49,20 +48,8 @@ class AuditService:
 
     # ------------------------------------------------------------------ pipeline
     def _run(self, state: AuditState) -> AuditState:
-        state = dict(state)
-        state.update(ocr_node(state, self.deps))
-        while True:
-            state.update(extract_node(state, self.deps))
-            nxt = route_after_extract(state)
-            if nxt == "fallback":
-                state.update(fallback_node(state, self.deps))
-                break
-            if nxt == "prepare":
-                break
-        state.update(prepare_node(state, self.deps))
-        state.update(checks_node(state, self.deps))
-        state.update(route_node(state, self.deps))
-        return state
+        """Run the LangGraph audit workflow: OCR -> extraction (retry) -> checks -> score -> route."""
+        return self.graph.invoke(state)
 
     # ------------------------------------------------------------------ persistence
     def _persist(self, state: AuditState, *, filename: str, actor: str, batch_id: str | None,
