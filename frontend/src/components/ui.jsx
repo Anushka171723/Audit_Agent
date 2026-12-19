@@ -1,4 +1,5 @@
-import { label } from '../format'
+import { label, ruleName } from '../format'
+import { Link } from 'react-router-dom'
 import Icon from './Icon'
 
 const STATUS = {
@@ -32,15 +33,16 @@ export const ReviewBadge = ({ status }) => (
 export const SampleTag = () => (
   <span className={`${chip} bg-card text-muted ring-line`} title="Synthetic sample data, not a real invoice">Sample</span>
 )
+/** Plain-language rule name. The technical code is only in the tooltip. */
 export const RuleChip = ({ rule }) => (
-  <span className="inline-flex items-center rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-body">{rule}</span>
+  <span title={`Rule: ${rule}`} className="inline-flex items-center rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-body ring-1 ring-inset ring-line/70">{ruleName(rule)}</span>
 )
 
 export const SEVERITY = { high: 'text-bad-text', medium: 'text-warn-text', low: 'text-muted' }
 
 export function Card({ title, action, children, className = '', flush = false }) {
   return (
-    <section className={`rounded-xl border border-line bg-card shadow-sm ${className}`}>
+    <section className={`min-w-0 rounded-xl border border-line bg-card shadow-card ${className}`}>
       {(title || action) && (
         <header className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 className="text-sm font-semibold text-heading">{title}</h2>
@@ -79,9 +81,9 @@ export const ErrorBox = ({ message }) =>
     <div role="alert" className="rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad-text">{message}</div>
   ) : null
 
-export function Empty({ icon = 'inbox', title, children, action }) {
+export function Empty({ icon = 'inbox', title, children, action, compact = false }) {
   return (
-    <div className="flex flex-col items-center px-6 py-12 text-center">
+    <div className={`flex flex-col items-center px-6 text-center ${compact ? 'mx-auto max-w-xs py-4' : 'py-12'}`}>
       <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-subtle text-muted"><Icon name={icon} className="h-6 w-6" /></span>
       {title && <p className="text-sm font-semibold text-heading">{title}</p>}
       {children && <p className="mt-1 max-w-sm text-sm text-muted">{children}</p>}
@@ -92,12 +94,12 @@ export function Empty({ icon = 'inbox', title, children, action }) {
 
 export function PageHeader({ title, subtitle, children }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-heading">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-heading md:text-3xl">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted md:text-base">{subtitle}</p>}
       </div>
-      <div className="flex gap-2">{children}</div>
+      <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   )
 }
@@ -131,4 +133,28 @@ export function Modal({ title, onClose, children }) {
       </div>
     </div>
   )
+}
+
+const TONES = {
+  accent: 'bg-accent-soft text-accent',
+  ok: 'bg-ok-soft text-ok-text',
+  warn: 'bg-warn-soft text-warn-text',
+  bad: 'bg-bad-soft text-bad-text',
+  info: 'bg-info-soft text-info-text',
+}
+
+/** Big-number tile. Pass `to` to make it a link that lifts on hover. */
+export function StatCard({ icon, label: text, value, hint, tone = 'accent', to, className = '' }) {
+  const body = (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium text-muted">{text}</span>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${TONES[tone]}`}><Icon name={icon} className="h-5 w-5" /></span>
+      </div>
+      <div className="num mt-3 truncate text-3xl font-bold tracking-tight text-heading">{value}</div>
+      {hint && <div className="mt-1 truncate text-xs text-muted">{hint}</div>}
+    </>
+  )
+  const base = `block min-w-0 rounded-xl border border-line bg-card p-4 shadow-card ${className}`
+  return to ? <Link to={to} className={`${base} lift focus-visible:outline-2 focus-visible:outline-accent`}>{body}</Link> : <div className={base}>{body}</div>
 }

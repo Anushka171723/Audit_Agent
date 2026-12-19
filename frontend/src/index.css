@@ -36,6 +36,9 @@
   --c-bad: #DC2626;  --c-bad-text: #B91C1C;  --c-bad-soft: rgb(220 38 38 / 0.09);
   --c-info: #2563EB; --c-info-text: #1D4ED8; --c-info-soft: rgb(37 99 235 / 0.09);
 
+  --sh-card: 0 1px 2px rgb(16 42 67 / 0.05), 0 1px 3px rgb(16 42 67 / 0.07);
+  --sh-lift: 0 4px 14px rgb(16 42 67 / 0.10), 0 2px 4px rgb(16 42 67 / 0.06);
+
   --c-chart-1: #0E7C7B; --c-chart-2: #24507A; --c-chart-3: #D97706; --c-chart-4: #16A34A; --c-chart-5: #DC2626;
 }
 
@@ -64,6 +67,9 @@
   --c-warn: #FBBF24; --c-warn-text: #FBBF24; --c-warn-soft: rgb(251 191 36 / 0.14);
   --c-bad: #F87171;  --c-bad-text: #F87171;  --c-bad-soft: rgb(248 113 113 / 0.14);
   --c-info: #60A5FA; --c-info-text: #60A5FA; --c-info-soft: rgb(96 165 250 / 0.14);
+
+  --sh-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.02);
+  --sh-lift: 0 6px 18px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(42 183 180 / 0.25);
 
   /* derived: the light-mode chart ramp lightened so the navy-ish #24507A stays visible on dark cards */
   --c-chart-1: #2AB7B4; --c-chart-2: #6FA3D6; --c-chart-3: #FBBF24; --c-chart-4: #4ADE80; --c-chart-5: #F87171;
@@ -96,6 +102,9 @@
   --color-bad: var(--c-bad);   --color-bad-text: var(--c-bad-text);   --color-bad-soft: var(--c-bad-soft);
   --color-info: var(--c-info); --color-info-text: var(--c-info-text); --color-info-soft: var(--c-info-soft);
 
+  --shadow-card: var(--sh-card);
+  --shadow-lift: var(--sh-lift);
+
   --color-chart-1: var(--c-chart-1); --color-chart-2: var(--c-chart-2); --color-chart-3: var(--c-chart-3);
   --color-chart-4: var(--c-chart-4); --color-chart-5: var(--c-chart-5);
 }
@@ -110,3 +119,10 @@
 }
 
 .num { font-variant-numeric: tabular-nums; }
+
+/* Clickable cards lift slightly; clickable table rows get an accent edge. */
+.lift { transition: transform 150ms ease, box-shadow 150ms ease; }
+.lift:hover { transform: translateY(-2px); box-shadow: var(--sh-lift); }
+.row-link { cursor: pointer; transition: background-color 120ms ease, box-shadow 120ms ease; }
+.row-link:hover { background-color: var(--c-accent-soft); box-shadow: inset 3px 0 0 var(--c-accent); }
+@media (prefers-reduced-motion: reduce) { .lift:hover { transform: none; } }
