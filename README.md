@@ -12,6 +12,7 @@ Upload invoices (PDF or image), extract their fields, run them through **determi
 | Area | What you get |
 |---|---|
 | **Audit pipeline** | OCR (Tesseract) → field extraction (Groq LLM, with bounded retry on malformed output, falling back to a rule-based parser) → deterministic checks → risk score → route to Passed / Warning / Failed |
+| **Document-type gate** | After OCR and before any rule, a deterministic signal count (invoice/bill wording, invoice number, GSTIN, seller, total, tax, date, currency) rejects files that don't look like an invoice: a plain-language 422 at upload, nothing saved, queued or counted; in a batch the file is reported as rejected and the rest still process. Partial invoices pass and the rules explain the gaps. |
 | **Dashboard** | The landing page: total invoices, Passed / Warning / Failed counts, total amount audited, an outcome donut and recent activity, so the state of your invoices reads at a glance |
 | **Review queue** | Passed / Warning / Failed inbox. A reviewer can **Approve, Reject, or Request correction** with a note. Warning/Failed invoices stay "awaiting review" until someone acts |
 | **Audit trail** | Every audit, decision and field correction is stored as an append-only event (who, when, previous status, new status, note), shown as a timeline on the invoice |

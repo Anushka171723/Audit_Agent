@@ -19,6 +19,7 @@ function BatchResult({ batch }) {
         <StatusBadge status="passed" /><b className="num -ml-2 mr-2">{c.passed || 0}</b>
         <StatusBadge status="warning" /><b className="num -ml-2 mr-2">{c.warning || 0}</b>
         <StatusBadge status="failed" /><b className="num -ml-2 mr-2">{c.failed || 0}</b>
+        {c.rejected > 0 && <span><b className="num text-body">{c.rejected}</b> rejected: not an invoice</span>}
         {c.error > 0 && <span><b className="num text-body">{c.error}</b> could not be processed</span>}
       </div>
       <div className="overflow-x-auto">
