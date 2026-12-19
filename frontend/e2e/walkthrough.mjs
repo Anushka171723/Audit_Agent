@@ -17,7 +17,7 @@ page.on('console', (m) => m.type() === 'error' && errors.push('console: ' + m.te
 const log = (...a) => console.log(...a)
 
 await page.goto('http://localhost:5173/')
-await page.getByText('Try it without uploading anything').waitFor()
+await page.getByText('Try sample data').waitFor()
 await shot('01-upload')
 
 // sample mode
@@ -53,7 +53,7 @@ await page.getByRole('link', { name: 'SMP-2001' }).click()
 await page.getByText('Findings').waitFor()
 log('detail findings:', await page.getByText('TOTAL_MISMATCH').count() > 0)
 await shot('04-invoice-detail', { fullPage: true })
-await page.getByRole('button', { name: /Correct extracted fields/ }).click()
+await page.getByRole('button', { name: 'Correct fields' }).click()
 await page.getByLabel('Total', { exact: true }).fill('47200')
 await page.getByLabel(/Note/).last().fill('Total omitted GST')
 await page.getByRole('button', { name: /Save & re-run/ }).click()

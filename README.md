@@ -102,7 +102,7 @@ npm run dev          # http://localhost:5173, proxies /api to :8000
 
 ### Try it with no keys and no uploads
 
-Start the backend and frontend as above, open <http://localhost:5173>, and click **Load sample invoices**. The samples are fictional, tagged `SAMPLE` everywhere, and exercise every rule. Extraction (OCR/LLM) is skipped for them; the rules, duplicate detection, vendor history and review workflow run for real. Note that if `MONGODB_URI` is set, the samples are written to that database.
+Start the backend and frontend as above, open <http://localhost:5173>, and click **Load samples**. The samples are fictional, tagged "Sample" everywhere, and exercise every rule. Extraction (OCR/LLM) is skipped for them; the rules, duplicate detection, vendor history and review workflow run for real. Note that if `MONGODB_URI` is set, the samples are written to that database.
 
 `data/invoice.jpg` is the original project's generic template invoice (placeholder company, PST/GST lines, no GSTIN). It is a handy file to upload once Tesseract is installed; expect missing-GSTIN findings. It has not been OCR'd in this verification because Tesseract was not available.
 
@@ -142,9 +142,12 @@ Captured from the running app in sample mode (all data is synthetic).
 
 | | |
 |---|---|
-| ![Upload and sample mode](docs/screenshots/upload-and-sample-mode.png) | ![Invoice detail](docs/screenshots/invoice-detail-before-correction.png) |
-| ![After correction](docs/screenshots/invoice-detail-after-correction.png) | ![Vendor intelligence](docs/screenshots/vendor-intelligence.png) |
-| ![Reports and evaluation](docs/screenshots/reports-and-evaluation.png) | |
+| ![Upload and sample mode](docs/screenshots/upload-and-sample-mode.png) | ![Invoice detail](docs/screenshots/invoice-detail.png) |
+| ![Vendor intelligence](docs/screenshots/vendor-intelligence.png) | ![Reports and evaluation](docs/screenshots/reports-and-evaluation.png) |
+
+The layout is responsive; on a phone the invoice page leads with the decision buttons:
+
+<img src="docs/screenshots/invoice-detail-mobile.png" alt="Invoice detail on mobile" width="260">
 
 ## API
 
