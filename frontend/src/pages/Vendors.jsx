@@ -31,7 +31,7 @@ function VendorDetail({ vkey }) {
       <div>
         <h4 className="mb-1 text-xs font-semibold uppercase text-muted">Invoices</h4>
         <ul className="space-y-1 text-sm">{data.invoices.map((i) => (
-          <li key={i.id} className="flex items-center gap-2"><Link className="text-accent hover:underline" to={`/invoices/${i.id}`}>{i.invoice_no || i.source_filename}</Link><span className="num text-muted">{money(i.total)}</span><StatusBadge status={i.audit_status} /></li>
+          <li key={i.id} className="flex items-center gap-2"><Link className="text-accent-text hover:underline" to={`/invoices/${i.id}`}>{i.invoice_no || i.source_filename}</Link><span className="num text-muted">{money(i.total)}</span><StatusBadge status={i.audit_status} /></li>
         ))}</ul>
       </div>
     </div>
@@ -54,7 +54,7 @@ export default function Vendors() {
         const flagged = anomalies.data?.items.length ?? 0
         const rows = [...list].sort((a, b) => b.total_spend - a.total_spend).slice(0, 8).map((v) => ({
           label: v.vendor, value: v.total_spend, display: money(v.total_spend),
-          color: v.anomaly_flags ? 'var(--c-chart-3)' : 'var(--c-chart-1)',
+          color: v.anomaly_flags ? 'var(--c-chart-3)' : 'var(--c-chart-1)', flag: v.anomaly_flags > 0,
           hint: `${v.vendor}: ${money(v.total_spend)} across ${v.invoice_count} invoice(s)${v.anomaly_flags ? `, ${v.anomaly_flags} flag(s)` : ''}`,
         }))
         return (
@@ -81,7 +81,7 @@ export default function Vendors() {
             {anomalies.data.items.map((a) => (
               <li key={a.id}>
                 <Link to={`/invoices/${a.id}`} className="row-link -mx-4 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-                  <span className="text-sm font-semibold text-accent">{a.invoice_no || a.source_filename}</span>
+                  <span className="text-sm font-semibold text-accent-text">{a.invoice_no || a.source_filename}</span>
                   <span className="text-sm text-body">{a.vendor}</span>
                   <span className="num text-sm font-medium text-heading">{money(a.total)}</span>
                   <StatusBadge status={a.audit_status} />{a.is_sample && <SampleTag />}
@@ -116,7 +116,11 @@ export default function Vendors() {
                 {vendors.data.items.map((v) => (
                   <Fragment key={v.key}>
                     <tr className="row-link" onClick={() => setOpen(open === v.key ? null : v.key)}>
-                      <Td className="font-medium text-heading"><span className="inline-flex items-center gap-2"><Icon name="chevron" className={`h-3.5 w-3.5 text-muted transition-transform ${open === v.key ? 'rotate-90' : ''}`} />{v.vendor}</span></Td>
+                      <Td className="font-medium text-heading">
+                        <button type="button" aria-expanded={open === v.key} onClick={(e) => { e.stopPropagation(); setOpen(open === v.key ? null : v.key) }} className="inline-flex items-center gap-2 rounded text-left font-medium">
+                          <Icon name="chevron" className={`h-3.5 w-3.5 text-muted transition-transform ${open === v.key ? 'rotate-90' : ''}`} />{v.vendor}
+                        </button>
+                      </Td>
                       <Td className="num">{v.invoice_count}</Td><Td className="num hidden sm:table-cell">{money(v.total_spend)}</Td><Td className="num hidden md:table-cell">{money(v.average_amount)}</Td>
                       <Td className={`num hidden sm:table-cell ${v.gstin_count > 1 ? 'font-semibold text-bad-text' : ''}`}>{v.gstin_count}</Td>
                       <Td className={`num ${v.anomaly_flags ? 'font-semibold text-warn-text' : 'text-muted'}`}>{v.anomaly_flags}</Td>

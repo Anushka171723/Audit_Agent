@@ -29,7 +29,7 @@ export default function Chat() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your invoices…" className="flex-1 rounded-md border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent" />
           <Button variant="primary" type="submit" disabled={busy || !q.trim()}>{busy ? '…' : 'Ask'}</Button>
         </form>
-        <div className="mt-2 flex flex-wrap gap-2">{EXAMPLES.map((e) => <button key={e} onClick={() => ask(e)} className="rounded-full bg-subtle px-3 py-1 text-xs font-medium text-body transition-colors hover:bg-accent-soft hover:text-accent">{e}</button>)}</div>
+        <div className="mt-2 flex flex-wrap gap-2">{EXAMPLES.map((e) => <button key={e} onClick={() => ask(e)} className="rounded-full bg-subtle px-3 py-1 text-xs font-medium text-body transition-colors hover:bg-accent-soft hover:text-accent-text">{e}</button>)}</div>
         <div className="mt-3"><ErrorBox message={error} /></div>
       </Card>
       {log.length === 0 && <div className="mt-8"><Empty compact icon="chat" title="Ask your first question">Pick a suggestion above or type your own.</Empty></div>}

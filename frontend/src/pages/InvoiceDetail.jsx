@@ -19,7 +19,7 @@ const GROUNDING = {
   found: ['Found', 'bg-ok-soft text-ok-text', 'Found in the scanned text'],
   not_found: ['Not found', 'bg-warn-soft text-warn-text', 'This value could not be located in the scanned text'],
   missing: ['Missing', 'bg-subtle text-muted', 'Nothing was extracted for this field'],
-  manual: ['Edited', 'bg-accent-soft text-accent', 'Entered by a reviewer'],
+  manual: ['Edited', 'bg-accent-soft text-accent-text', 'Entered by a reviewer'],
 }
 
 const METHOD = { prefilled: 'Provided data', rule_parser: 'Standard reader', llm: 'AI-assisted', rule_parser_fallback: 'Standard reader (AI failed)', manual_correction: 'Manual correction' }
@@ -151,7 +151,7 @@ export default function InvoiceDetail() {
 
   return (
     <>
-      <div className="mb-1 text-sm"><Link to="/inbox" className="text-accent hover:underline">← Review queue</Link></div>
+      <div className="mb-1 text-sm"><Link to="/inbox" className="text-accent-text hover:underline">← Review queue</Link></div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-heading">

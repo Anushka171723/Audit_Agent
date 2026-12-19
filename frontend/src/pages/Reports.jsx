@@ -67,7 +67,7 @@ function Evaluation() {
             ))}
           </div>
           <p className="mt-3 text-xs text-muted">This measures the rules on cases written for this project, not real-world accuracy. The adversarial cases are known gaps, counted on purpose.</p>
-          <button onClick={() => setShowCases(!showCases)} aria-expanded={showCases} className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-hover">
+          <button onClick={() => setShowCases(!showCases)} aria-expanded={showCases} className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent-text hover:text-accent-hover">
             <Icon name="chevron" className={`h-3.5 w-3.5 transition-transform ${showCases ? 'rotate-90' : ''}`} />{showCases ? 'Hide' : 'Show'} all {report.results.length} cases
           </button>
           {showCases && (
@@ -118,7 +118,7 @@ export default function Reports() {
                     <Td className="font-medium text-heading">{b.name}{b.is_sample && <span className="ml-2 rounded-full bg-card px-1.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-line">Sample</span>}</Td>
                     <Td className="hidden text-muted sm:table-cell">{dateTime(b.created_at)}</Td>
                     <Td className="num">{b.counts.passed}</Td><Td className="num">{b.counts.warning}</Td><Td className="num">{b.counts.failed}</Td><Td className="num hidden sm:table-cell">{b.counts.error}</Td>
-                    <Td><a className="font-medium text-accent hover:text-accent-hover" href={csvUrl.batch(b.id)}>CSV</a></Td>
+                    <Td><a className="font-medium text-accent-text hover:text-accent-hover" href={csvUrl.batch(b.id)}>CSV</a></Td>
                   </tr>
                 ))}
               </tbody>

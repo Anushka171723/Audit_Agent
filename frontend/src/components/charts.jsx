@@ -1,4 +1,5 @@
 import { num } from '../format'
+import Icon from './Icon'
 
 /** Donut built from SVG arcs. segments: [{ label, value, color }]. Children render in the centre. */
 export function Donut({ segments, size = 168, thickness = 20, children, ariaLabel }) {
@@ -38,7 +39,7 @@ export function BarList({ rows, max }) {
     <ul className="space-y-3">
       {rows.map((r) => (
         <li key={r.label} className="grid grid-cols-[minmax(0,9.5rem)_1fr_auto] items-center gap-3 text-sm sm:grid-cols-[minmax(0,13rem)_1fr_auto]" title={r.hint}>
-          <span className="truncate text-body">{r.label}</span>
+          <span className="flex items-center gap-1.5 truncate text-body">{r.flag && <Icon name="warning" className="h-4 w-4 shrink-0 text-warn-text" />}<span className="truncate">{r.label}</span>{r.flag && <span className="sr-only"> (has anomaly flags)</span>}</span>
           <div className="h-3 overflow-hidden rounded-full bg-subtle">
             <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max((r.value / top) * 100, r.value > 0 ? 2 : 0)}%`, background: r.color }} />
           </div>

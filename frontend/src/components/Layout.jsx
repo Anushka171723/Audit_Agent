@@ -101,6 +101,7 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
+      <a href="#main" className="sr-only z-[70] rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-accent focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
       {/* desktop sidebar: the outer column is navy for the full page height, the inner part stays in view while the page scrolls */}
       <div className={`hidden shrink-0 bg-sidebar transition-[width] duration-200 md:block ${collapsed ? 'w-[72px]' : 'w-64'}`}>
         <aside className="sticky top-0 flex h-screen flex-col border-r border-white/5" aria-label="Sidebar">
@@ -114,7 +115,7 @@ export default function Layout() {
             )}
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-3" aria-label="Main">
+          <nav className="no-scrollbar flex-1 overflow-y-auto px-3" aria-label="Main">
             {NAV.map(({ to, text, icon, group }, idx) => {
               const head = group !== NAV[idx - 1]?.group
               return (
@@ -169,7 +170,7 @@ export default function Layout() {
                     <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={iconBtn}><Icon name="collapse" className="h-4 w-4" /></button>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2 ring-1 ring-inset ring-white/10 focus-within:ring-sidebar-accent">
+                <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2 ring-1 ring-inset ring-white/10 focus-within:ring-2 focus-within:ring-sidebar-accent">
                   <Avatar name={reviewer} />
                   <div className="min-w-0 flex-1">
                     <label htmlFor="reviewer" className="block text-[11px] leading-none text-sidebar-text/70">Reviewing as</label>
@@ -195,7 +196,7 @@ export default function Layout() {
             <StatusPill health={health} side="below" />
           </div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 pb-2" aria-label="Main">
+        <nav className="no-scrollbar flex gap-1 overflow-x-auto px-2 pb-2" aria-label="Main">
           {NAV.map(({ to, short, icon }) => (
             <NavLink key={to} to={to} end={to === '/'} aria-label={short} className={({ isActive }) => `flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${isActive ? 'bg-sidebar-active text-white' : 'text-sidebar-text'}`}>
               <Icon name={icon} className="h-4 w-4" />{short}
@@ -209,7 +210,7 @@ export default function Layout() {
         {health?.offline && (
           <div role="alert" className="bg-bad-text px-4 py-2 text-center text-sm text-white">Can't reach the server. Start the backend, then refresh.</div>
         )}
-        <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8"><Outlet /></main>
+        <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 focus:outline-none md:px-8 md:py-8"><Outlet /></main>
       </div>
     </div>
   )

@@ -59,7 +59,7 @@ export function Button({ variant = 'secondary', className = '', ...props }) {
     primary: 'bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-50',
     secondary: 'bg-card text-body ring-1 ring-inset ring-line hover:bg-subtle disabled:text-muted',
     danger: 'bg-card text-bad-text ring-1 ring-inset ring-bad/40 hover:bg-bad-soft disabled:opacity-50',
-    success: 'bg-ok-text text-white hover:opacity-90 disabled:opacity-50',
+    success: 'bg-ok-text text-on-ok hover:opacity-90 disabled:opacity-50',
   }
   return (
     <button
@@ -136,7 +136,7 @@ export function Modal({ title, onClose, children }) {
 }
 
 const TONES = {
-  accent: 'bg-accent-soft text-accent',
+  accent: 'bg-accent-soft text-accent-text',
   ok: 'bg-ok-soft text-ok-text',
   warn: 'bg-warn-soft text-warn-text',
   bad: 'bg-bad-soft text-bad-text',
