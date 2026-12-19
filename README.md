@@ -91,6 +91,7 @@ All settings are environment variables you provide yourself (see `.env.example`;
 | Variable | Purpose | If empty |
 |---|---|---|
 | `GROQ_API_KEY` | LLM field extraction and chat phrasing | Rule-based parser is used |
+| `GROQ_MODEL` | Groq model name (default `openai/gpt-oss-120b`; Groq retires models, so change it if you see `model_not_found` in the logs) | Default |
 | `MONGODB_URI` / `MONGODB_DB` | MongoDB connection | **Demo mode**: in-memory store, data lost on restart |
 
 ### Frontend
@@ -105,7 +106,7 @@ npm run dev          # http://localhost:5173, proxies /api to :8000
 
 Start the backend and frontend as above, open <http://localhost:5173>, and click **Load samples**. The samples are fictional, tagged "Sample" everywhere, and exercise every rule. Extraction (OCR/LLM) is skipped for them; the rules, duplicate detection, vendor history and review workflow run for real. Note that if `MONGODB_URI` is set, the samples are written to that database.
 
-`data/invoice.jpg` is the original project's generic template invoice (placeholder company, PST/GST lines, no GSTIN). It is a handy file to upload once Tesseract is installed; expect missing-GSTIN findings. It has not been OCR'd in this verification because Tesseract was not available.
+`data/invoice.jpg` is the original project's generic template invoice (placeholder company, PST/GST lines, no GSTIN). It is a handy file to upload once Tesseract is installed; expect missing-GSTIN findings. It was not part of the live verification below.
 
 ## Tests
 
@@ -199,7 +200,13 @@ docs/screenshots/ screenshots used above (light and dark)
 
 - **No authentication.** The reviewer name is a self-declared label (header / the "Your name" box) recorded as-is in the audit trail. Roles and logins are out of scope.
 - **Per-field extraction confidence is not provided.** Neither Tesseract (via `image_to_string`) nor the Groq chat API returns a trustworthy per-field probability, so none is shown. The UI instead shows a *grounding check*: whether each extracted value can be located in the OCR text (found / not found / not extracted / entered by reviewer).
-- **Verified here with mocks, not live:** Groq extraction and chat (scripted fakes; no key was available), a real MongoDB server (`mongomock` for tests, in-memory demo store for the manual run), and Tesseract OCR (not installed on the machine used for verification, so the upload-an-image path was exercised with a fake OCR). Those code paths are written but unproven against the real services.
+- **Live verification (19 Dec 2026), and its limits.** Run on the development machine with the real services:
+  - **Tesseract 5.4 OCR**: read a PNG invoice and an image-only (scanned-style) PDF correctly. A text-layer PDF was read directly.
+  - **Groq** (`openai/gpt-oss-120b`): extracted all fields and line items correctly on those documents, first attempt, and answered "Ask the data" questions. The previous default model (`llama-3.3-70b-versatile`) had been retired and returned 404, which silently routed every upload to the rule-based parser; that is fixed and failed attempts are now logged.
+  - **MongoDB**: persistence was verified against a **real local MongoDB 8.2 server** (invoices and audit events survived a backend restart).
+  - **Not verified: MongoDB Atlas.** The connection string in the test `.env` pointed at a cluster host that does not exist in DNS, so Atlas itself could not be reached. The code path is the same `MongoClient(uri)`, but it is unproven against Atlas.
+  - The documents were **generated invoices** (valid GSTIN checksums), not real third-party invoices, so this shows the pipeline works end to end, not how it performs on messy real-world scans.
+- **The rule-based fallback parser is weaker than the LLM.** On tabular lines where an HSN code precedes the quantity it can read the HSN as the quantity, which produced a false "total mismatch" in testing. The invoice page labels such invoices "Standard reader (AI failed)", so a reviewer can see when the fallback was used.
 - **Rule limits.** There is no GST-registry lookup, no HSN/SAC-to-rate validation, and no state-code check on the GSTIN. Vendors are matched on a normalised name, so a respelled vendor will not be linked to earlier history.
 - **Dropped with Streamlit:** the natural-language "generate an invoice from a description" feature and the per-invoice PDF/CSV download of the old UI, plus the old command-line entry point. (`parse_natural_language_invoice` still exists in `extraction/parser.py` but nothing calls it.)
 - **Not included:** Docker, docker-compose and CI workflows (deliberately deferred).
