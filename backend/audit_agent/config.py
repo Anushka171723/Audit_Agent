@@ -42,15 +42,21 @@ class Settings:
         return bool(self.groq_api_key)
 
 
+def _env(name: str, default: str = "") -> str:
+    """An environment value, or the default when it is unset *or empty*. (.env.example ships empty
+    placeholders such as UPLOAD_DIR=, and os.getenv would return "" for those instead of the default.)"""
+    return (os.getenv(name) or "").strip() or default
+
+
 def load_settings() -> Settings:
-    origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+    origins = _env("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
     return Settings(
-        groq_api_key=os.getenv("GROQ_API_KEY", ""),
+        groq_api_key=_env("GROQ_API_KEY"),
         groq_model=groq_model(),
-        mongodb_uri=os.getenv("MONGODB_URI", ""),
-        mongodb_db=os.getenv("MONGODB_DB", "audit_agent"),
-        upload_dir=Path(os.getenv("UPLOAD_DIR", str(BACKEND_DIR / "data" / "uploads"))),
+        mongodb_uri=_env("MONGODB_URI"),
+        mongodb_db=_env("MONGODB_DB", "audit_agent"),
+        upload_dir=Path(_env("UPLOAD_DIR", str(BACKEND_DIR / "data" / "uploads"))),
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
-        max_upload_mb=int(os.getenv("MAX_UPLOAD_MB", "10")),
-        max_extraction_attempts=int(os.getenv("MAX_EXTRACTION_ATTEMPTS", "3")),
+        max_upload_mb=int(_env("MAX_UPLOAD_MB", "10")),
+        max_extraction_attempts=int(_env("MAX_EXTRACTION_ATTEMPTS", "3")),
     )
