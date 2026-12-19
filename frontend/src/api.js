@@ -3,6 +3,14 @@ const BASE = import.meta.env.VITE_API_URL || ''
 export const getReviewer = () => localStorage.getItem('reviewer') || ''
 export const setReviewer = (name) => localStorage.setItem('reviewer', name.trim())
 
+/** An API failure. `status` is the HTTP status, or 0 when the server could not be reached. */
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function request(path, { method = 'GET', body, form } = {}) {
   const headers = {}
   const reviewer = getReviewer()
@@ -17,15 +25,15 @@ async function request(path, { method = 'GET', body, form } = {}) {
   try {
     res = await fetch(BASE + path, { method, headers, body: payload })
   } catch {
-    throw new Error('Cannot reach the API. Is the backend running on port 8000?')
+    throw new ApiError('Cannot reach the API. Is the backend running on port 8000?', 0)
   }
   if (!res.ok) {
-    let detail = res.statusText
+    let detail = res.statusText || `HTTP ${res.status}`
     try {
       const data = await res.json()
       detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)
     } catch { /* non-JSON error body */ }
-    throw new Error(detail)
+    throw new ApiError(detail, res.status)
   }
   return res.json()
 }
