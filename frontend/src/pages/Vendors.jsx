@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { money } from '../format'
-import { Card, Empty, ErrorBox, PageHeader, RuleChip, SampleTag, Spinner, StatusBadge, Td, Th } from '../components/ui'
+import { Button, Card, Empty, ErrorBox, PageHeader, RuleChip, SampleTag, Spinner, StatusBadge, Td, Th } from '../components/ui'
 
 function VendorDetail({ vkey }) {
   const { data, error, loading } = useAsync(() => api.vendor(vkey), [vkey])
@@ -44,11 +44,11 @@ export default function Vendors() {
 
   return (
     <>
-      <PageHeader title="Vendor intelligence" subtitle="Each invoice is compared with that vendor's own history. These are deterministic rules, not model guesses." />
+      <PageHeader title="Vendor intelligence" subtitle="Each invoice is compared with that vendor's own history." />
 
       <Card title={`Anomaly flags (${anomalies.data?.items.length ?? 0})`} className="mb-5">
         {anomalies.loading ? <Spinner /> : anomalies.error ? <ErrorBox message={anomalies.error} /> : anomalies.data.items.length === 0 ? (
-          <Empty>No vendor anomalies yet. Load the sample invoices from the first page to see them.</Empty>
+          <Empty icon="vendors" title="No anomalies" action={<Link to="/"><Button>Load sample data</Button></Link>}>Unusual amounts or changed GSTINs will appear here.</Empty>
         ) : (
           <ul className="divide-y divide-slate-100">
             {anomalies.data.items.map((a) => (
@@ -63,23 +63,29 @@ export default function Vendors() {
             ))}
           </ul>
         )}
-        {t && <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">Rules: total above {t.amount_multiplier}× the vendor's median (needs ≥{t.min_history} prior invoices) · first invoice from a vendor above {money(t.first_time_vendor_threshold)} · GSTIN differs from every GSTIN seen before for that vendor.</p>}
+        {t && (
+          <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5">Total &gt; {t.amount_multiplier}× vendor median</span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5">First invoice &gt; {money(t.first_time_vendor_threshold)}</span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5">GSTIN changed</span>
+          </div>
+        )}
       </Card>
 
-      <Card title="Vendor profiles" className="!p-0">
-        {vendors.loading ? <div className="px-4"><Spinner /></div> : vendors.error ? <div className="p-4"><ErrorBox message={vendors.error} /></div> : vendors.data.items.length === 0 ? <Empty>No vendors yet.</Empty> : (
+      <Card title="Vendor profiles" flush>
+        {vendors.loading ? <div className="px-4"><Spinner /></div> : vendors.error ? <div className="p-4"><ErrorBox message={vendors.error} /></div> : vendors.data.items.length === 0 ? <Empty icon="vendors" title="No vendors yet">Vendor profiles build up as invoices are audited.</Empty> : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50"><tr><Th>Vendor</Th><Th>Invoices</Th><Th>Total spend</Th><Th>Average</Th><Th>GSTINs</Th><Th>Anomaly flags</Th><Th>Passed / Warn / Failed</Th></tr></thead>
+              <thead className="bg-slate-50"><tr><Th>Vendor</Th><Th>Invoices</Th><Th className="hidden sm:table-cell">Total spend</Th><Th className="hidden md:table-cell">Average</Th><Th className="hidden sm:table-cell">GSTINs</Th><Th>Flags</Th><Th className="hidden lg:table-cell">Pass / Warn / Fail</Th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {vendors.data.items.map((v) => (
                   <Fragment key={v.key}>
-                    <tr className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(open === v.key ? null : v.key)}>
+                    <tr className="cursor-pointer transition-colors hover:bg-indigo-50/40" onClick={() => setOpen(open === v.key ? null : v.key)}>
                       <Td className="font-medium text-slate-900">{open === v.key ? '▾' : '▸'} {v.vendor}</Td>
-                      <Td className="num">{v.invoice_count}</Td><Td className="num">{money(v.total_spend)}</Td><Td className="num">{money(v.average_amount)}</Td>
-                      <Td className={`num ${v.gstin_count > 1 ? 'font-semibold text-red-700' : ''}`}>{v.gstin_count}</Td>
+                      <Td className="num">{v.invoice_count}</Td><Td className="num hidden sm:table-cell">{money(v.total_spend)}</Td><Td className="num hidden md:table-cell">{money(v.average_amount)}</Td>
+                      <Td className={`num hidden sm:table-cell ${v.gstin_count > 1 ? 'font-semibold text-red-700' : ''}`}>{v.gstin_count}</Td>
                       <Td className={`num ${v.anomaly_flags ? 'font-semibold text-amber-700' : 'text-slate-400'}`}>{v.anomaly_flags}</Td>
-                      <Td className="num text-slate-600">{v.status_counts.passed || 0} / {v.status_counts.warning || 0} / {v.status_counts.failed || 0}</Td>
+                      <Td className="num hidden text-slate-600 lg:table-cell">{v.status_counts.passed || 0} / {v.status_counts.warning || 0} / {v.status_counts.failed || 0}</Td>
                     </tr>
                     {open === v.key && <tr><td colSpan={7}><VendorDetail vkey={v.key} /></td></tr>}
                   </Fragment>

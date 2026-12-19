@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { dateTime, label, money } from '../format'
+import Markdown from '../components/Markdown'
 import ReviewActions from '../components/ReviewActions'
 import { Button, Card, ErrorBox, ReviewBadge, RiskScore, RuleChip, SEVERITY, SampleTag, Spinner, StatusBadge, Td, Th } from '../components/ui'
 
@@ -15,11 +16,13 @@ const EVENT_TEXT = {
 }
 const EVENT_DOT = { audited: 'bg-slate-400', approved: 'bg-emerald-500', rejected: 'bg-red-500', correction_requested: 'bg-amber-500', fields_corrected: 'bg-indigo-500' }
 const GROUNDING = {
-  found: ['Found in OCR text', 'bg-emerald-50 text-emerald-700'],
-  not_found: ['Not found in OCR text', 'bg-amber-50 text-amber-800'],
-  missing: ['Not extracted', 'bg-slate-100 text-slate-500'],
-  manual: ['Entered by reviewer', 'bg-indigo-50 text-indigo-700'],
+  found: ['Found', 'bg-emerald-50 text-emerald-700', 'Found in the scanned text'],
+  not_found: ['Not found', 'bg-amber-50 text-amber-800', 'This value could not be located in the scanned text'],
+  missing: ['Missing', 'bg-slate-100 text-slate-500', 'Nothing was extracted for this field'],
+  manual: ['Edited', 'bg-indigo-50 text-indigo-700', 'Entered by a reviewer'],
 }
+
+const METHOD = { prefilled: 'Provided data', rule_parser: 'Standard reader', llm: 'AI-assisted', rule_parser_fallback: 'Standard reader (AI failed)', manual_correction: 'Manual correction' }
 
 const FIELDS = [
   ['invoice_no', 'Invoice no'], ['date', 'Date'], ['vendor', 'Vendor'], ['customer_name', 'Customer'], ['gstin', 'GSTIN'],
@@ -68,14 +71,12 @@ function Timeline({ events, chain }) {
   )
 }
 
-function CorrectionForm({ invoice, onDone }) {
-  const [open, setOpen] = useState(false)
-  const [values, setValues] = useState({})
+function CorrectionForm({ invoice, onDone, onClose }) {
+  const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map(([k]) => [k, invoice[k] ?? ''])))
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const start = () => { setValues(Object.fromEntries(FIELDS.map(([k]) => [k, invoice[k] ?? '']))); setOpen(true) }
   const submit = async (e) => {
     e.preventDefault()
     const updates = {}
@@ -85,30 +86,29 @@ function CorrectionForm({ invoice, onDone }) {
       if (String(now) !== String(before)) updates[k] = numeric ? Number(now) : now
     })
     setBusy(true); setError('')
-    try { onDone(await api.correct(invoice.id, updates, note)); setOpen(false); setNote('') }
+    try { onDone(await api.correct(invoice.id, updates, note)); onClose() }
     catch (err) { setError(err.message) } finally { setBusy(false) }
   }
 
-  if (!open) return <Button onClick={start}>Correct extracted fields…</Button>
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3">
-      <p className="text-xs text-slate-600">Change only what is wrong. All deterministic checks re-run and the correction is recorded in the audit trail.</p>
-      <div className="grid grid-cols-2 gap-3">
+    <form onSubmit={submit} className="space-y-3 border-t border-slate-100 pt-4">
+      <p className="text-sm font-medium text-slate-800">Correct fields <span className="font-normal text-slate-500">· checks re-run and the change is logged</span></p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         {FIELDS.map(([k, text, numeric]) => (
           <label key={k} className="text-xs font-medium text-slate-600">
             {text}
             <input
               type={numeric ? 'number' : 'text'} step="any" value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })}
-              className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm font-normal text-slate-900"
+              className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </label>
         ))}
+        <label className="col-span-2 text-xs font-medium text-slate-600 md:col-span-3 lg:col-span-5">Note (why?)
+          <input value={note} onChange={(e) => setNote(e.target.value)} className="mt-0.5 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-normal focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+        </label>
       </div>
-      <label className="block text-xs font-medium text-slate-600">Note (why?)
-        <input value={note} onChange={(e) => setNote(e.target.value)} className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm font-normal" />
-      </label>
       <ErrorBox message={error} />
-      <div className="flex gap-2"><Button variant="primary" type="submit" disabled={busy}>{busy ? 'Re-running checks…' : 'Save & re-run checks'}</Button><Button type="button" onClick={() => setOpen(false)}>Cancel</Button></div>
+      <div className="flex gap-2"><Button variant="primary" type="submit" disabled={busy}>{busy ? 'Re-running checks…' : 'Save & re-run checks'}</Button><Button type="button" onClick={onClose}>Cancel</Button></div>
     </form>
   )
 }
@@ -129,8 +129,8 @@ function AskBox({ id }) {
         <Button type="submit" disabled={!q.trim() || busy}>{busy ? '…' : 'Ask'}</Button>
       </form>
       <ErrorBox message={error} />
-      {answer && <pre className="mt-3 whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm text-slate-700">{answer}</pre>}
-      <p className="mt-2 text-xs text-slate-500">Answers explain the audit result; they never change it. The verdict always comes from the rules above.</p>
+      {answer && <div className="mt-3 rounded-lg bg-slate-50 p-3"><Markdown text={answer} /></div>}
+      <p className="mt-2 text-xs text-slate-400">Answers explain the result; they never change it.</p>
     </Card>
   )
 }
@@ -139,6 +139,7 @@ export default function InvoiceDetail() {
   const { id } = useParams()
   const { data, error, loading, reload } = useAsync(() => api.invoice(id), [id])
   const [inv, setInv] = useState(null)
+  const [editing, setEditing] = useState(false)
   const current = inv && inv.id === id ? inv : data
   const refresh = (next) => { setInv(next); reload() }
 
@@ -162,13 +163,30 @@ export default function InvoiceDetail() {
         <div className="text-right"><div className="num text-2xl font-semibold text-slate-900">{money(i.total)}</div><RiskScore score={i.risk_score} /></div>
       </div>
 
+      <Card className="mb-5">
+        {open ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm font-medium text-slate-800">{i.review_status === 'correction_requested' ? 'Correction requested. Fix the fields, or reject.' : 'Waiting for your decision.'}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <ReviewActions invoice={i} onDone={refresh} allow={i.review_status === 'correction_requested' ? ['reject'] : undefined} />
+                {!editing && <Button onClick={() => setEditing(true)}>Correct fields</Button>}
+              </div>
+            </div>
+            {editing && <CorrectionForm invoice={i} onDone={refresh} onClose={() => setEditing(false)} />}
+          </div>
+        ) : (
+          <p className="text-sm text-slate-600">{i.review_status === 'auto_passed' ? 'Passed every check. No review needed.' : `${label(i.review_status)}. This decision is final and logged.`}</p>
+        )}
+      </Card>
+
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">
           <Card title={`Findings (${i.issue_count})`}>
             {i.issues.length === 0 ? <p className="text-sm text-emerald-700">No rule fired. Every deterministic check passed.</p> : (
               <ul className="divide-y divide-slate-100">
                 {i.issues.map((x, n) => (
-                  <li key={n} className="flex items-start gap-3 py-2.5">
+                  <li key={n} className="flex items-start gap-3 py-3">
                     <span className={`mt-0.5 w-14 shrink-0 text-xs font-semibold uppercase ${SEVERITY[x.severity]}`}>{x.severity}</span>
                     <div className="min-w-0"><RuleChip rule={x.rule} /><p className="mt-1 break-words text-sm text-slate-700">{x.message}</p></div>
                   </li>
@@ -180,31 +198,31 @@ export default function InvoiceDetail() {
                 Possible duplicate of <Link className="font-medium underline" to={`/invoices/${i.duplicate_of.invoice_id}`}>{i.duplicate_of.invoice_no || 'an earlier invoice'}</Link>: {i.duplicate_of.detail}.
               </p>
             )}
-            <p className="mt-3 text-xs text-slate-500">Verdicts come from fixed Python rules, never from the language model. Each finding names the rule that fired.</p>
+            <p className="mt-3 text-xs text-slate-400" title="Verdicts come from fixed Python rules, never from the language model. Each finding names the rule that fired.">Decided by fixed rules, not by AI.</p>
           </Card>
 
-          <Card title="Extracted fields" action={<span className="text-xs text-slate-500">Extraction: {label(i.extraction?.method)}{i.extraction?.attempts > 1 && `, ${i.extraction.attempts} attempts`}</span>}>
+          <Card title="Extracted fields" action={<span className="text-xs text-slate-500">Read by: {METHOD[i.extraction?.method] || label(i.extraction?.method)}{i.extraction?.attempts > 1 && ` (${i.extraction.attempts} tries)`}</span>}>
             <table className="min-w-full">
               <tbody className="divide-y divide-slate-100">
                 {FIELDS.map(([k, text, numeric]) => {
                   const g = evidence[k]?.grounding
                   return (
-                    <tr key={k}>
-                      <Td className="w-44 text-slate-500">{text}</Td>
+                    <tr key={k} className="hover:bg-slate-50">
+                      <Td className="w-28 text-slate-500 sm:w-40">{text}</Td>
                       <Td className={`${numeric ? 'num' : ''} font-medium text-slate-900`}>{numeric ? money(i[k]) : i[k] || <span className="font-normal text-slate-400">empty</span>}</Td>
-                      <Td className="text-right">{g && GROUNDING[g] && <span className={`rounded px-1.5 py-0.5 text-[11px] ${GROUNDING[g][1]}`}>{GROUNDING[g][0]}</span>}</Td>
+                      <Td className="text-right">{g && GROUNDING[g] && <span title={GROUNDING[g][2]} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ${GROUNDING[g][1]}`}>{GROUNDING[g][0]}</span>}</Td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-slate-500">The badges show whether each value can be located in the OCR text. They are a grounding check, not a probability; neither Tesseract nor the LLM provides honest per-field confidence.</p>
-            {i.extraction?.errors?.length > 0 && <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">LLM extraction retries ({i.extraction.errors.length})</summary><ul className="mt-1 list-disc pl-5">{i.extraction.errors.map((e) => <li key={e}>{e}</li>)}</ul></details>}
+            <p className="mt-2 text-xs text-slate-400" title="A grounding check, not a probability: neither Tesseract nor the LLM provides honest per-field confidence.">Badges show whether each value appears in the scanned text.</p>
+            {i.extraction?.errors?.length > 0 && <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">AI read retries ({i.extraction.errors.length})</summary><ul className="mt-1 list-disc pl-5">{i.extraction.errors.map((e) => <li key={e}>{e}</li>)}</ul></details>}
           </Card>
 
           {i.items?.length > 0 && (
-            <Card title="Line items" className="overflow-hidden">
-              <div className="-m-4 overflow-x-auto">
+            <Card title="Line items" flush className="overflow-hidden">
+              <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-slate-100">
                   <thead className="bg-slate-50"><tr><Th>Item</Th><Th>Qty</Th><Th>Unit price</Th><Th>Amount</Th></tr></thead>
                   <tbody className="divide-y divide-slate-100">
@@ -218,17 +236,6 @@ export default function InvoiceDetail() {
         </div>
 
         <div className="space-y-5 lg:col-span-2">
-          <Card title="Review">
-            {open ? (
-              <div className="space-y-3">
-                <p className="text-sm text-slate-600">{i.review_status === 'correction_requested' ? 'A correction was requested. Fix the fields below, or reject the invoice.' : 'This invoice is waiting for a reviewer.'}</p>
-                <ReviewActions invoice={i} onDone={refresh} allow={i.review_status === 'correction_requested' ? ['reject'] : undefined} />
-                <CorrectionForm invoice={i} onDone={refresh} />
-              </div>
-            ) : (
-              <p className="text-sm text-slate-600">{i.review_status === 'auto_passed' ? 'Passed all checks; no review needed.' : `This invoice was ${label(i.review_status).toLowerCase()}. The decision is final and recorded in the audit trail.`}</p>
-            )}
-          </Card>
           <Timeline events={i.events} chain={i.event_chain} />
         </div>
       </div>

@@ -15,25 +15,25 @@ export default function History() {
 
   return (
     <>
-      <PageHeader title="Audit history" subtitle="Every audit, decision and correction across all invoices. Events are append-only and hash-chained.">
+      <PageHeader title="Audit history" subtitle="Every audit, decision and correction, in order.">
         <select value={action} onChange={(e) => { setAction(e.target.value); setPage(0) }} className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm" aria-label="Filter by action">
           <option value="">All actions</option>
           {ACTIONS.map((a) => <option key={a} value={a}>{label(a)}</option>)}
         </select>
       </PageHeader>
-      <Card className="!p-0">
-        {loading ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorBox message={error} /></div> : data.items.length === 0 ? <Empty>No events yet.</Empty> : (
+      <Card flush>
+        {loading ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorBox message={error} /></div> : data.items.length === 0 ? <Empty icon="history" title="No activity yet">Audits and decisions will be logged here.</Empty> : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50"><tr><Th>When</Th><Th>Invoice</Th><Th>Action</Th><Th>By</Th><Th>Status change</Th><Th>Note</Th></tr></thead>
+              <thead className="bg-slate-50"><tr><Th>When</Th><Th>Invoice</Th><Th>Action</Th><Th className="hidden sm:table-cell">By</Th><Th className="hidden md:table-cell">Status change</Th><Th className="hidden lg:table-cell">Note</Th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {data.items.map((e) => (
-                  <tr key={e.id} className="hover:bg-slate-50">
+                  <tr key={e.id} className="transition-colors hover:bg-indigo-50/40">
                     <Td className="whitespace-nowrap text-slate-500">{dateTime(e.timestamp)}</Td>
                     <Td><Link className="font-medium text-indigo-700 hover:underline" to={`/invoices/${e.invoice_id}`}>{e.invoice_no || e.invoice_id.slice(0, 8)}</Link><div className="text-xs text-slate-500">{e.vendor}</div></Td>
-                    <Td>{label(e.action)}</Td><Td>{e.actor}</Td>
-                    <Td className="whitespace-nowrap text-slate-600">{e.previous_status ? `${label(e.previous_status)} → ` : ''}{label(e.new_status)}</Td>
-                    <Td className="max-w-sm text-slate-600">{e.note}</Td>
+                    <Td>{label(e.action)}</Td><Td className="hidden sm:table-cell">{e.actor}</Td>
+                    <Td className="hidden whitespace-nowrap text-slate-600 md:table-cell">{e.previous_status ? `${label(e.previous_status)} → ` : ''}{label(e.new_status)}</Td>
+                    <Td className="hidden max-w-sm text-slate-600 lg:table-cell">{e.note}</Td>
                   </tr>
                 ))}
               </tbody>
