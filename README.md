@@ -5,17 +5,18 @@ Upload invoices (PDF or image), extract their fields, run them through **determi
 > **Core principle: deterministic code decides validity; the LLM only extracts and explains.**
 > GST and financial checks, duplicate detection, vendor anomaly rules and risk scoring are plain, tested Python. The language model never decides whether an invoice is valid, and every finding names the exact rule that fired.
 
-![Review queue](docs/screenshots/review-queue.png)
+![Dashboard](docs/screenshots/dashboard.png)
 
 ## What it does
 
 | Area | What you get |
 |---|---|
 | **Audit pipeline** | OCR (Tesseract) → field extraction (Groq LLM, with bounded retry on malformed output, falling back to a rule-based parser) → deterministic checks → risk score → route to Passed / Warning / Failed |
+| **Dashboard** | The landing page: total invoices, Passed / Warning / Failed counts, total amount audited, an outcome donut and recent activity, so the state of your invoices reads at a glance |
 | **Review queue** | Passed / Warning / Failed inbox. A reviewer can **Approve, Reject, or Request correction** with a note. Warning/Failed invoices stay "awaiting review" until someone acts |
 | **Audit trail** | Every audit, decision and field correction is stored as an append-only event (who, when, previous status, new status, note), shown as a timeline on the invoice |
 | **Corrections** | Fix extracted fields by hand; all checks re-run and the correction (before/after values, old/new score) is recorded |
-| **Vendor intelligence** | Per-vendor profile (invoice count, spend, average/median, GSTIN history, past issues) and three anomaly rules |
+| **Vendor intelligence** | Spend-per-vendor chart, anomaly flags in one plain line each, and per-vendor profiles (invoice count, spend, average/median, GSTIN history, past issues) and three anomaly rules |
 | **GSTIN validation** | Format **and** the mod-36 checksum digit |
 | **Batch audit** | Upload many invoices at once and download one consolidated exception report (CSV) |
 | **Sample mode** | One click loads 10 labelled, fictional sample invoices through the real workflow, no upload and no API key needed |
@@ -145,15 +146,16 @@ Captured from the running app in sample mode (all data is synthetic).
 | ![Upload and sample mode](docs/screenshots/upload-and-sample-mode.png) | ![Invoice detail](docs/screenshots/invoice-detail.png) |
 | ![Vendor intelligence](docs/screenshots/vendor-intelligence.png) | ![Reports and evaluation](docs/screenshots/reports-and-evaluation.png) |
 
-The theme is Navy + Teal. Light is the default; the sun/moon button in the sidebar switches to dark mode and the choice is remembered in the browser.
+The theme is Navy + Teal. Light is the default; the sun/moon button in the sidebar switches to dark mode and the choice is remembered in the browser. The sidebar collapses to icons. Rule codes (for example `DUPLICATE_INVOICE`) are shown in plain language ("Duplicate invoice") with the code kept in a tooltip, and rupee amounts use Indian digit grouping.
 
 | | |
 |---|---|
-| ![Review queue, dark mode](docs/screenshots/review-queue-dark.png) | ![Invoice detail, dark mode](docs/screenshots/invoice-detail-dark.png) |
+| ![Dashboard, dark mode](docs/screenshots/dashboard-dark.png) | ![Review queue, dark mode](docs/screenshots/review-queue-dark.png) |
+| ![Invoice detail, dark mode](docs/screenshots/invoice-detail-dark.png) | |
 
-The layout is responsive; on a phone the invoice page leads with the decision buttons (light and dark):
+The layout is responsive; on a phone the sidebar becomes a top bar (light and dark):
 
-<img src="docs/screenshots/invoice-detail-mobile.png" alt="Invoice detail on mobile, light" width="260"> <img src="docs/screenshots/invoice-detail-mobile-dark.png" alt="Invoice detail on mobile, dark" width="260">
+<img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on mobile, light" width="200"> <img src="docs/screenshots/mobile-dashboard-dark.png" alt="Dashboard on mobile, dark" width="200"> <img src="docs/screenshots/mobile-review-queue.png" alt="Review queue on mobile, light" width="200"> <img src="docs/screenshots/mobile-review-queue-dark.png" alt="Review queue on mobile, dark" width="200">
 
 ## API
 
