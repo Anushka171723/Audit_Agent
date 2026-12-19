@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Uplo
 from ..container import Container
 from ..repository import serialize
 from ..rules.audit import RULE_CATALOGUE
+from ..extraction.doc_gate import NotAnInvoice
 from ..services.audit_service import save_upload
 from .deps import get_container
 from .views import invoice_detail, invoice_summary
@@ -51,6 +52,8 @@ def audit_upload(c: Container, filename: str, data: bytes, actor: str, batch_id:
     path = save_upload(c.settings.upload_dir, filename, data)
     try:
         return c.audit.audit_file(path, filename, actor=actor, batch_id=batch_id)
+    except NotAnInvoice as error:
+        raise HTTPException(422, str(error)) from error
     except RuntimeError as error:  # e.g. PDF support missing
         raise HTTPException(422, str(error)) from error
     except Exception as error:

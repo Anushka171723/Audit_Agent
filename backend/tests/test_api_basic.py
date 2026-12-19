@@ -71,10 +71,11 @@ def test_rejects_unsupported_empty_and_oversized_uploads(client):
     assert client.post("/api/invoices/audit", files={"file": ("x.png", b"a" * (1024 * 1024 + 1))}).status_code == 413
 
 
-def test_non_invoice_document_fails_with_invalid_document_rule(client):
-    body = upload(client, {"document_type": "other", "vendor": "", "invoice_no": "", "total": 0}).json()
-    assert body["audit_status"] == "failed"
-    assert "INVALID_DOCUMENT" in body["rules_fired"]
+def test_non_invoice_document_is_rejected_at_upload_not_audited(client):
+    # Behaviour changed deliberately: the document-type gate rejects it before any audit rule runs.
+    r = upload(client, {"document_type": "other", "vendor": "", "invoice_no": "", "total": 0})
+    assert r.status_code == 422 and "doesn't look like an invoice" in r.json()["detail"]
+    assert client.get("/api/invoices").json()["total"] == 0
 
 
 def test_rule_catalogue_endpoint(client):

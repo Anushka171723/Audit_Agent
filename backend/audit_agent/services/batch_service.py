@@ -26,7 +26,9 @@ class BatchService:
                 message = str(error) or type(error).__name__
                 if type(error).__name__ == "TesseractNotFoundError":
                     message = "OCR engine unavailable: install Tesseract and make sure it is on PATH."
-                items.append({"filename": filename, "invoice_id": None, "audit_status": None, "error": message})
-                counts["error"] += 1
+                rejected = type(error).__name__ == "NotAnInvoice"
+                items.append({"filename": filename, "invoice_id": None, "audit_status": None, "error": message,
+                              "rejected": rejected})
+                counts["rejected" if rejected else "error"] = counts.get("rejected" if rejected else "error", 0) + 1
         self.repo.batches.update_one({"_id": batch["_id"]}, {"$set": {"items": items, "counts": counts}})
         return self.repo.get_batch(batch["_id"])

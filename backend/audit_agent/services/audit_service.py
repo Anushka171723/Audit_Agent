@@ -54,7 +54,12 @@ class AuditService:
     # ------------------------------------------------------------------ pipeline
     def _run(self, state: AuditState) -> AuditState:
         """Run the LangGraph audit workflow: OCR -> extraction (retry) -> checks -> score -> route."""
-        return self.graph.invoke(state)
+        result = self.graph.invoke(state)
+        gate = result.get("gate")
+        if gate and not gate["is_invoice"]:  # rejected: nothing is persisted, queued or counted
+            from ..extraction.doc_gate import GateResult, NotAnInvoice
+            raise NotAnInvoice(GateResult(**gate))
+        return result
 
     # ------------------------------------------------------------------ persistence
     def _persist(self, state: AuditState, *, filename: str, actor: str, batch_id: str | None,

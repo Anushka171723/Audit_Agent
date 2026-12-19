@@ -24,7 +24,7 @@ class ScriptedExtractor:
         return outcome
 
 
-def make_service(db, settings, extractor=None, ocr_text="OCR TEXT"):
+def make_service(db, settings, extractor=None, ocr_text="TAX INVOICE\nInvoice No: T-1\nGSTIN and GST: see items\nTotal 100"):
     svc = AuditService(Repository(db), settings, extractor=extractor, ocr=lambda p: ocr_text,
                        rule_parser=lambda t: clean_invoice(invoice_no="RULE-PARSER"))
     return svc

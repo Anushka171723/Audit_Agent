@@ -56,6 +56,7 @@ def _status_nodes(builder: StateGraph, deps: Deps) -> None:
 def build_audit_graph(deps: Deps):
     b = StateGraph(AuditState)
     b.add_node("ocr", partial(nodes.ocr_node, deps=deps))
+    b.add_node("gate", partial(nodes.gate_node, deps=deps))
     b.add_node("extract", partial(nodes.extract_node, deps=deps))
     b.add_node("fallback", partial(nodes.fallback_node, deps=deps))
     b.add_node("prepare", partial(nodes.prepare_node, deps=deps))
@@ -63,7 +64,8 @@ def build_audit_graph(deps: Deps):
     _status_nodes(b, deps)
 
     b.add_edge(START, "ocr")
-    b.add_edge("ocr", "extract")
+    b.add_edge("ocr", "gate")
+    b.add_conditional_edges("gate", nodes.route_after_gate, {"extract": "extract", "stop": END})
     b.add_conditional_edges("extract", nodes.route_after_extract,
                             {"extract": "extract", "fallback": "fallback", "prepare": "prepare"})
     b.add_edge("fallback", "prepare")

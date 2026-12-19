@@ -58,6 +58,7 @@ class AuditState(TypedDict, total=False):
     audit: dict
     audit_status: str
     review_status: str
+    gate: dict
 
 
 @dataclass
@@ -67,6 +68,21 @@ class Deps:
     extractor: Optional[Extractor] = None
     ocr: Callable[[str], str] = field(default=lambda path: "")
     rule_parser: Callable[[str], dict] = field(default=lambda text: {})
+
+
+# --------------------------------------------------------------------------- document-type gate
+def gate_node(state: AuditState, deps: Deps) -> dict:
+    """Reject text that does not look like an invoice, before extraction and rules. Pre-extracted
+    inputs (samples, evaluation items, tests) bypass it: they are invoices by construction."""
+    if state.get("extracted"):
+        return {}
+    from ..extraction.doc_gate import check_document
+    return {"gate": check_document(state.get("raw_text")).as_dict()}
+
+
+def route_after_gate(state: AuditState) -> str:
+    gate = state.get("gate")
+    return "stop" if gate and not gate["is_invoice"] else "extract"
 
 
 # --------------------------------------------------------------------------- extraction
