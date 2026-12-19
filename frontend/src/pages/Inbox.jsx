@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAsync } from '../hooks'
 import { dateTime, money } from '../format'
 import ReviewActions from '../components/ReviewActions'
+import EmptyActions from '../components/EmptyActions'
 import Icon from '../components/Icon'
 import { Button, Card, Empty, ErrorBox, PageHeader, ReviewBadge, RiskScore, RuleChip, SampleTag, Spinner, StatusBadge, Td, Th } from '../components/ui'
 
@@ -53,7 +54,9 @@ export default function Inbox() {
 
       <Card flush>
         {list.loading ? <div className="px-4"><Spinner /></div> : list.error ? <div className="p-4"><ErrorBox message={list.error} /></div> : rows.length === 0 ? (
-          tab === 'review' ? (
+          c?.total === 0 ? (
+          <Empty icon="inbox" title="No invoices yet" action={<EmptyActions onLoaded={list.reload} />}>Upload an invoice, or load the sample data to see how the review queue works.</Empty>
+        ) : tab === 'review' ? (
           <Empty icon="check" title="You're all caught up" action={<Link to="/upload"><Button variant="primary">Upload an invoice</Button></Link>}>Nothing is waiting for a decision.</Empty>
         ) : (
           <Empty icon="inbox" title={search ? 'No matches' : 'Nothing here yet'}>{search ? 'Try a different search.' : 'Audited invoices will show up in this list.'}</Empty>
@@ -71,7 +74,7 @@ export default function Inbox() {
                 {rows.map((i) => (
                   <tr key={i.id} className="row-link" onClick={(e) => !e.target.closest('a,button') && navigate(`/invoices/${i.id}`)}>
                     <Td className="!px-3">
-                      <div className="flex items-center gap-1.5"><Link to={`/invoices/${i.id}`} className="font-semibold text-accent hover:underline">{i.invoice_no || i.source_filename}</Link>{i.is_sample && <SampleTag />}</div>
+                      <div className="flex items-center gap-1.5"><Link to={`/invoices/${i.id}`} className="font-semibold text-accent-text hover:underline">{i.invoice_no || i.source_filename}</Link>{i.is_sample && <SampleTag />}</div>
                       <div className="mt-0.5 max-w-[20rem] text-xs text-muted">{i.vendor || 'Unknown vendor'} · <span className="whitespace-nowrap">{i.date || 'no date'}</span></div>
                     </Td>
                     <Td className="num whitespace-nowrap !px-3 font-medium text-heading">{money(i.total)}</Td>

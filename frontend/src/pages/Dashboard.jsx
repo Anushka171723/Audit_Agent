@@ -1,10 +1,10 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { ago, label, money, num } from '../format'
 import Icon from '../components/Icon'
 import { Donut } from '../components/charts'
+import EmptyActions from '../components/EmptyActions'
 import { Button, Card, Empty, ErrorBox, PageHeader, StatCard, Spinner } from '../components/ui'
 
 /** Every invoice, page by page (the API caps a page at 200). Only needed for the amount total. */
@@ -53,13 +53,7 @@ function Activity({ events }) {
 export default function Dashboard() {
   const all = useAsync(loadAll, [])
   const recent = useAsync(() => api.history({ limit: 6 }), [])
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  const loadSamples = async () => {
-    setBusy(true); setError('')
-    try { await api.loadSamples(); all.reload(); recent.reload() } catch (e) { setError(e.message) } finally { setBusy(false) }
-  }
+  const reloadAll = () => { all.reload(); recent.reload() }
 
   const c = all.data?.counts
   const total = c?.total || 0
@@ -85,20 +79,14 @@ export default function Dashboard() {
 
           {total === 0 ? (
             <Card>
-              <Empty icon="upload" title="Audit your first invoice" action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Link to="/upload"><Button variant="primary"><Icon name="upload" className="h-4 w-4" />Upload an invoice</Button></Link>
-                  <Button onClick={loadSamples} disabled={busy}><Icon name="sparkles" className="h-4 w-4" />{busy ? 'Loading…' : 'Try sample data'}</Button>
-                </div>
-              }>Your totals, outcomes and recent activity will appear here.</Empty>
-              <div className="px-4 pb-4"><ErrorBox message={error} /></div>
+              <Empty icon="upload" title="Audit your first invoice" action={<EmptyActions onLoaded={reloadAll} />}>Your totals, outcomes and recent activity will appear here.</Empty>
             </Card>
           ) : (
             waiting > 0 && (
               <Link to="/inbox" className="lift flex items-center gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"><Icon name="inbox" className="h-5 w-5" /></span>
                 <div className="min-w-0 flex-1 text-sm"><b className="text-heading">{num(waiting)} invoice{waiting === 1 ? ' is' : 's are'} waiting for a decision.</b> <span className="text-muted">Approve, reject or request a correction.</span></div>
-                <span className="hidden items-center gap-1 text-sm font-semibold text-accent sm:flex">Open queue <Icon name="arrow" className="h-4 w-4" /></span>
+                <span className="hidden items-center gap-1 text-sm font-semibold text-accent-text sm:flex">Open queue <Icon name="arrow" className="h-4 w-4" /></span>
               </Link>
             )
           )}
@@ -130,7 +118,7 @@ export default function Dashboard() {
               </div>
             </Card>
 
-            <Card title="Recent activity" flush className="lg:col-span-3" action={<Link to="/history" className="text-sm font-medium text-accent hover:text-accent-hover">View all</Link>}>
+            <Card title="Recent activity" flush className="lg:col-span-3" action={<Link to="/history" className="text-sm font-medium text-accent-text hover:text-accent-hover">View all</Link>}>
               {recent.loading ? <div className="px-4"><Spinner /></div> : recent.error ? <div className="p-4"><ErrorBox message={recent.error} /></div> : <Activity events={recent.data.items} />}
             </Card>
           </div>

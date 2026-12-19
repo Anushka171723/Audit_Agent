@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { dateTime, label } from '../format'
+import EmptyActions from '../components/EmptyActions'
 import { Card, Empty, ErrorBox, PageHeader, Spinner, Td, Th } from '../components/ui'
 
 const ACTIONS = ['audited', 'approved', 'rejected', 'correction_requested', 'fields_corrected']
@@ -12,7 +13,7 @@ export default function History() {
   const navigate = useNavigate()
   const [action, setAction] = useState('')
   const [page, setPage] = useState(0)
-  const { data, error, loading } = useAsync(() => api.history({ action, skip: page * PAGE, limit: PAGE }), [action, page])
+  const { data, error, loading, reload } = useAsync(() => api.history({ action, skip: page * PAGE, limit: PAGE }), [action, page])
 
   return (
     <>
@@ -23,7 +24,7 @@ export default function History() {
         </select>
       </PageHeader>
       <Card flush>
-        {loading ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorBox message={error} /></div> : data.items.length === 0 ? <Empty icon="history" title="No activity yet">Audits and decisions will be logged here.</Empty> : (
+        {loading ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorBox message={error} /></div> : data.items.length === 0 ? <Empty icon="history" title="No activity yet" action={action ? null : <EmptyActions onLoaded={reload} />}>Every audit, decision and correction will be logged here.</Empty> : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-line">
               <thead className="bg-subtle"><tr><Th>When</Th><Th>Invoice</Th><Th>Action</Th><Th className="hidden sm:table-cell">By</Th><Th className="hidden md:table-cell">Status change</Th><Th className="hidden lg:table-cell">Note</Th></tr></thead>
@@ -31,7 +32,7 @@ export default function History() {
                 {data.items.map((e) => (
                   <tr key={e.id} className="row-link" onClick={(ev) => !ev.target.closest('a,button') && navigate(`/invoices/${e.invoice_id}`)}>
                     <Td className="whitespace-nowrap text-muted">{dateTime(e.timestamp)}</Td>
-                    <Td><Link className="font-medium text-accent hover:underline" to={`/invoices/${e.invoice_id}`}>{e.invoice_no || e.invoice_id.slice(0, 8)}</Link><div className="text-xs text-muted">{e.vendor}</div></Td>
+                    <Td><Link className="font-medium text-accent-text hover:underline" to={`/invoices/${e.invoice_id}`}>{e.invoice_no || e.invoice_id.slice(0, 8)}</Link><div className="text-xs text-muted">{e.vendor}</div></Td>
                     <Td>{label(e.action)}</Td><Td className="hidden sm:table-cell">{e.actor}</Td>
                     <Td className="hidden whitespace-nowrap text-body md:table-cell">{e.previous_status ? `${label(e.previous_status)} → ` : ''}{label(e.new_status)}</Td>
                     <Td className="hidden max-w-sm text-body lg:table-cell">{e.note}</Td>
