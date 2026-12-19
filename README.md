@@ -117,11 +117,11 @@ pip install pytest httpx          # or: pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**173 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
+**196 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
 
 The first 57 tests were written against the original code *before* any refactoring and still pass. One of them (`test_well_formed_gstin_is_accepted`) listed the placeholder `29ABCDE1234F1Z5` as valid; it is well-formed but fails the checksum, so the test was updated when checksum validation was added.
 
-There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 173.
+There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 196.
 
 ## Evaluation
 
@@ -192,7 +192,7 @@ backend/audit_agent/
   evaluation/     fixed evaluation set and runner
   repository.py   the only module that touches MongoDB (hash-chained events)
   legacy/         original chat and database helpers, kept for the chat feature
-backend/tests/    173 tests
+backend/tests/    196 tests
 frontend/         React + Vite + Tailwind UI
 docs/screenshots/ screenshots used above (light and dark)
 ```
@@ -204,8 +204,8 @@ docs/screenshots/ screenshots used above (light and dark)
 - **Live verification (19 Dec 2026), and its limits.** Run on the development machine with the real services:
   - **Tesseract 5.4 OCR**: read a PNG invoice and an image-only (scanned-style) PDF correctly. A text-layer PDF was read directly.
   - **Groq** (`openai/gpt-oss-120b`): extracted all fields and line items correctly on those documents, first attempt, and answered "Ask the data" questions. The previous default model (`llama-3.3-70b-versatile`) had been retired and returned 404, which silently routed every upload to the rule-based parser; that is fixed and failed attempts are now logged.
-  - **MongoDB**: persistence was verified against a **real local MongoDB 8.2 server** (invoices and audit events survived a backend restart).
-  - **Not verified: MongoDB Atlas.** The connection string in the test `.env` pointed at a cluster host that does not exist in DNS, so Atlas itself could not be reached. The code path is the same `MongoClient(uri)`, but it is unproven against Atlas.
+  - **Local MongoDB**: persistence was also verified against a real local MongoDB 8.2 server.
+  - **MongoDB Atlas**: a test invoice was uploaded through the real pipeline (Groq extraction + rules) to an Atlas cluster, the backend was fully restarted, and the invoice and its audit event were read back from Atlas. The test record was then deleted by its exact ID.
   - The documents were **generated invoices** (valid GSTIN checksums), not real third-party invoices, so this shows the pipeline works end to end, not how it performs on messy real-world scans.
 - **The rule-based fallback parser is weaker than the LLM.** On tabular lines where an HSN code precedes the quantity it can read the HSN as the quantity, which produced a false "total mismatch" in testing. The invoice page labels such invoices "Standard reader (AI failed)", so a reviewer can see when the fallback was used.
 - **Rule limits.** There is no GST-registry lookup, no HSN/SAC-to-rate validation, and no state-code check on the GSTIN. Vendors are matched on a normalised name, so a respelled vendor will not be linked to earlier history.
