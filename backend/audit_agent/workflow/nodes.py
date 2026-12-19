@@ -7,6 +7,8 @@ the deterministic rule modules and the extraction layer.
 from __future__ import annotations
 
 import copy
+import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, TypedDict
 
@@ -19,6 +21,14 @@ from ..rules.duplicates import find_duplicate
 from ..rules.validity import invoice_validation_errors
 from ..rules.vendor import evaluate_vendor_rules
 from .review_state import AUTO_PASSED, AWAITING_REVIEW
+
+log = logging.getLogger("audit_agent.extraction")
+
+
+def _safe(error: Exception) -> str:
+    """Error text for logs and the audit record, with anything key-like redacted."""
+    return re.sub(r"gsk_[A-Za-z0-9]+|(?i:bearer)\s+\S+", "<redacted>", f"{type(error).__name__}: {error}")[:300]
+
 
 EXTRACTED_FIELDS = (
     "document_type", "invoice_no", "date", "vendor", "customer_name", "gstin", "category",
@@ -84,7 +94,8 @@ def extract_node(state: AuditState, deps: Deps) -> dict:
     try:
         extracted = deps.extractor(raw_text, attempts, errors[-1] if errors else None)
     except Exception as error:  # malformed output, rate limit, network: all retryable
-        errors.append(f"attempt {attempts}: {type(error).__name__}: {error}")
+        errors.append(f"attempt {attempts}: {_safe(error)}")
+        log.warning("LLM extraction attempt %d failed: %s", attempts, _safe(error))
         return {"extraction_attempts": attempts, "extraction_errors": errors,
                 "extraction_exhausted": attempts >= deps.settings.max_extraction_attempts}
     return {"extracted": extracted, "extraction_method": "llm", "extraction_attempts": attempts,

@@ -62,6 +62,26 @@ def test_retries_are_bounded_then_falls_back_to_rule_parser(db, settings):
     assert len(doc["extraction"]["errors"]) == 3
 
 
+def test_failed_llm_attempts_are_logged_and_keys_are_redacted(db, settings, caplog):
+    """A Groq failure (e.g. a retired model returning 404) must not be silent, and must not leak a key."""
+    boom = RuntimeError("Error code: 404 - model_not_found; Authorization: Bearer gsk_SECRETSECRET123")
+    ex = ScriptedExtractor(boom, boom, boom)
+    with caplog.at_level("WARNING", logger="audit_agent.extraction"):
+        doc = run(make_service(db, settings, ex))
+    assert doc["extraction"]["method"] == "rule_parser_fallback"
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert logged.count("LLM extraction attempt") == 3 and "model_not_found" in logged
+    assert "gsk_SECRETSECRET123" not in logged and "gsk_SECRETSECRET123" not in str(doc["extraction"]["errors"])
+
+
+def test_groq_model_comes_from_one_place(monkeypatch):
+    from audit_agent.config import DEFAULT_GROQ_MODEL, groq_model
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    assert groq_model() == DEFAULT_GROQ_MODEL != "llama-3.3-70b-versatile"
+    monkeypatch.setenv("GROQ_MODEL", "some/other-model")
+    assert groq_model() == "some/other-model"
+
+
 def test_non_malformed_errors_are_retried_too(db, settings):
     ex = ScriptedExtractor(RuntimeError("rate limited"), clean_invoice())
     assert run(make_service(db, settings, ex))["extraction"]["attempts"] == 2

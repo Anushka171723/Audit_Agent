@@ -6,7 +6,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 
-GROQ_EXTRACTION_MODEL = "llama-3.3-70b-versatile"
+from ..config import groq_model
 
 
 GROQ_EXTRACTION_PROMPT = """You are an expert Invoice Intelligence and Audit Extraction System.
@@ -874,7 +874,7 @@ def _load_llm_json(content: str) -> dict:
 def parse_invoice_text_with_groq(text: str) -> dict:
     from langchain_groq import ChatGroq
 
-    llm = ChatGroq(model=GROQ_EXTRACTION_MODEL, temperature=0)
+    llm = ChatGroq(model=groq_model(), temperature=0)
     prompt = GROQ_EXTRACTION_PROMPT.format(ocr_text=text)
     response = llm.invoke(prompt)
     invoice_data = _load_llm_json(response.content)
@@ -1371,7 +1371,7 @@ def parse_natural_language_invoice(text: str) -> dict:
     if os.getenv("GROQ_API_KEY"):
         try:
             from langchain_groq import ChatGroq
-            llm = ChatGroq(model=GROQ_EXTRACTION_MODEL, temperature=0)
+            llm = ChatGroq(model=groq_model(), temperature=0)
 
             prompt = NATURAL_LANGUAGE_INVOICE_PROMPT.format(
                 text=text,

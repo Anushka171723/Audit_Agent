@@ -31,7 +31,7 @@ from audit_agent.legacy.database import (
 from audit_agent.extraction.ocr import extract_text_from_image
 from audit_agent.extraction.parser import parse_invoice_text, save_csv, save_json
 
-GROQ_MODEL = "llama-3.3-70b-versatile"
+from audit_agent.config import groq_model
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Utility helpers
@@ -360,6 +360,15 @@ def _run_analytics(question: str) -> str:
         avg = sum(totals) / count if count else 0
         return f"**Average invoice amount:** {_fmt(avg)} across {count} invoices."
 
+    if any(p in q for p in ("per vendor", "by vendor", "each vendor", "every vendor")):
+        counts: dict[str, int] = defaultdict(int)
+        for inv in invoices:
+            counts[inv.get("vendor") or "Unknown"] += 1
+        rows = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+        lines = ["**Invoices per vendor:**", "| Vendor | Invoices | Total |", "|--------|----------|-------|"]
+        lines += [f"| {v} | {n} | {_fmt(by_vendor[v])} |" for v, n in rows]
+        return "\n".join(lines)
+
     if "total revenue" in q or "total amount" in q or "sum" in q:
         return f"**Total revenue across all invoices:** {_fmt(sum(totals))} ({count} invoices)."
 
@@ -422,7 +431,7 @@ AUDIT_CHAT_PROMPT = ChatPromptTemplate.from_messages([
 
 def _answer_current_invoice_llm(question: str, invoice_data: dict, audit_report: str) -> str:
     from langchain_groq import ChatGroq
-    llm = ChatGroq(model=GROQ_MODEL, temperature=0)
+    llm = ChatGroq(model=groq_model(), temperature=0)
     messages = AUDIT_CHAT_PROMPT.format_messages(
         invoice_data=json.dumps(invoice_data, indent=2, default=str),
         audit_report=audit_report,
@@ -489,7 +498,7 @@ def _llm_classify_intent(question: str) -> str:
     """Use Groq to classify intent when heuristics are ambiguous."""
     try:
         from langchain_groq import ChatGroq
-        llm = ChatGroq(model=GROQ_MODEL, temperature=0)
+        llm = ChatGroq(model=groq_model(), temperature=0)
         response = llm.invoke(_INTENT_PROMPT.format(question=question))
         result = response.content.strip().upper()
         if "CURRENT" in result:
