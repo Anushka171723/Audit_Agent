@@ -145,9 +145,15 @@ Captured from the running app in sample mode (all data is synthetic).
 | ![Upload and sample mode](docs/screenshots/upload-and-sample-mode.png) | ![Invoice detail](docs/screenshots/invoice-detail.png) |
 | ![Vendor intelligence](docs/screenshots/vendor-intelligence.png) | ![Reports and evaluation](docs/screenshots/reports-and-evaluation.png) |
 
-The layout is responsive; on a phone the invoice page leads with the decision buttons:
+The theme is Navy + Teal. Light is the default; the sun/moon button in the sidebar switches to dark mode and the choice is remembered in the browser.
 
-<img src="docs/screenshots/invoice-detail-mobile.png" alt="Invoice detail on mobile" width="260">
+| | |
+|---|---|
+| ![Review queue, dark mode](docs/screenshots/review-queue-dark.png) | ![Invoice detail, dark mode](docs/screenshots/invoice-detail-dark.png) |
+
+The layout is responsive; on a phone the invoice page leads with the decision buttons (light and dark):
+
+<img src="docs/screenshots/invoice-detail-mobile.png" alt="Invoice detail on mobile, light" width="260"> <img src="docs/screenshots/invoice-detail-mobile-dark.png" alt="Invoice detail on mobile, dark" width="260">
 
 ## API
 
@@ -184,7 +190,7 @@ backend/audit_agent/
   legacy/         original chat and database helpers, kept for the chat feature
 backend/tests/    173 tests
 frontend/         React + Vite + Tailwind UI
-docs/screenshots/ screenshots used above
+docs/screenshots/ screenshots used above (light and dark)
 ```
 
 ## Known limitations and honest notes
