@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api'
+import Icon from './Icon'
 import { Button, ErrorBox, Modal } from './ui'
 
 const COPY = {
@@ -29,14 +30,15 @@ export default function ReviewActions({ invoice, onDone, compact = false, allow 
       setBusy(false)
     }
   }
-  const size = compact ? '!px-2 !py-1 text-xs whitespace-nowrap' : ''
+  const size = compact ? '!gap-1 !px-2 !py-1 text-xs whitespace-nowrap' : ''
+  const ic = compact ? 'h-3.5 w-3.5' : 'h-4 w-4'
 
   return (
     <>
-      <div className={`flex gap-2 ${compact ? 'flex-nowrap' : 'flex-wrap'}`}>
-        {allow.includes('approve') && <Button variant="success" className={size} onClick={() => setAction('approve')}>Approve</Button>}
-        {allow.includes('reject') && <Button variant="danger" className={size} onClick={() => setAction('reject')}>Reject</Button>}
-        {allow.includes('request_correction') && <Button className={size} onClick={() => setAction('request_correction')}>Request correction</Button>}
+      <div className={`flex gap-1.5 ${compact ? 'flex-nowrap' : 'flex-wrap'}`}>
+        {allow.includes('approve') && <Button variant="success" className={size} onClick={() => setAction('approve')}><Icon name="tick" className={ic} />Approve</Button>}
+        {allow.includes('reject') && <Button variant="danger" className={size} onClick={() => setAction('reject')}><Icon name="x" className={ic} />Reject</Button>}
+        {allow.includes('request_correction') && <Button className={size} onClick={() => setAction('request_correction')}><Icon name="edit" className={ic} />Request correction</Button>}
       </div>
       {action && (
         <Modal title={`${COPY[action].title}: ${invoice.invoice_no || invoice.source_filename}`} onClose={() => setAction(null)}>

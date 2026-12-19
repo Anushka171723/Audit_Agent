@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
 import Chat from './pages/Chat'
 import History from './pages/History'
 import Inbox from './pages/Inbox'
@@ -12,7 +13,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Upload />} />
+        <Route index element={<Dashboard />} />
+        <Route path="upload" element={<Upload />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="invoices/:id" element={<InvoiceDetail />} />
         <Route path="vendors" element={<Vendors />} />

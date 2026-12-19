@@ -1,34 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { api, getReviewer, setReviewer } from '../api'
 import Icon, { LogoMark } from './Icon'
 import { useTheme } from '../theme'
 
 const NAV = [
-  ['/', 'Upload & audit', 'upload'],
-  ['/inbox', 'Review queue', 'inbox'],
-  ['/vendors', 'Vendor intelligence', 'vendors'],
-  ['/history', 'Audit history', 'history'],
-  ['/reports', 'Reports & evaluation', 'reports'],
-  ['/chat', 'Ask the data', 'chat'],
+  { to: '/', text: 'Dashboard', short: 'Dashboard', icon: 'dashboard', group: 'Overview' },
+  { to: '/upload', text: 'Upload & audit', short: 'Upload', icon: 'upload', group: 'Work' },
+  { to: '/inbox', text: 'Review queue', short: 'Queue', icon: 'inbox', group: 'Work' },
+  { to: '/vendors', text: 'Vendor intelligence', short: 'Vendors', icon: 'vendors', group: 'Insights' },
+  { to: '/history', text: 'Audit history', short: 'History', icon: 'history', group: 'Insights' },
+  { to: '/reports', text: 'Reports & evaluation', short: 'Reports', icon: 'reports', group: 'Insights' },
+  { to: '/chat', text: 'Ask the data', short: 'Ask', icon: 'chat', group: 'Insights' },
 ]
+
+const COLLAPSE_KEY = 'sidebar'
+const iconBtn = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sidebar-text ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-accent'
 
 /** Sun/moon button. Light is the default; the choice is remembered. */
 function ThemeToggle({ theme, onToggle, className = '' }) {
   const dark = theme === 'dark'
   return (
-    <button
-      type="button" onClick={onToggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-      title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-sidebar-text ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-accent ${className}`}
-    >
+    <button type="button" onClick={onToggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} className={`${iconBtn} ${className}`}>
       <Icon name={dark ? 'sun' : 'moon'} className="h-4 w-4" />
     </button>
   )
 }
 
-/** Small status pill. Details open on hover or click, in plain language. */
-function StatusPill({ health, className = '' }) {
+/** Small status pill (just a dot when the sidebar is collapsed). Details open on hover or click, in plain language. */
+function StatusPill({ health, className = '', dotOnly = false, side = 'top' }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -47,14 +47,17 @@ function StatusPill({ health, className = '' }) {
         health.demo_mode ? 'Your data is kept in memory and clears when the app restarts. Nothing is saved to a database.' : 'Your invoices are saved to your database.',
         health.llm_enabled ? 'Invoice reading: AI-assisted.' : 'Invoice reading: standard (AI assist is off).',
       ]
+  const pos = side === 'right' ? 'left-full bottom-0 ml-3' : side === 'below' ? 'right-0 top-full mt-2' : 'bottom-full left-0 mb-2'
 
   return (
     <div ref={ref} className={`relative ${className}`} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-sidebar-text ring-1 ring-inset ring-white/10 hover:bg-white/10">
-        <span className={`h-2 w-2 rounded-full ${dot}`} />{text}
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={text} className={dotOnly
+        ? 'inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10'
+        : 'inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-sidebar-text ring-1 ring-inset ring-white/10 hover:bg-white/10'}>
+        <span className={`h-2 w-2 rounded-full ${dot}`} />{!dotOnly && text}
       </button>
       {open && (
-        <div role="tooltip" className="absolute bottom-full left-0 z-40 mb-2 w-64 rounded-lg bg-card p-3 text-xs leading-relaxed text-body shadow-lg ring-1 ring-line md:bottom-full">
+        <div role="tooltip" className={`absolute z-40 w-64 rounded-lg bg-card p-3 text-xs leading-relaxed text-body shadow-lg ring-1 ring-line ${pos}`}>
           <p className="mb-1 font-semibold text-heading">{text}</p>
           {lines.map((l) => <p key={l} className="mt-1">{l}</p>)}
         </div>
@@ -63,12 +66,24 @@ function StatusPill({ health, className = '' }) {
   )
 }
 
+function Avatar({ name, className = '' }) {
+  const initial = (name || '').trim().charAt(0).toUpperCase()
+  return (
+    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-sm font-bold text-[#0B1A29] ${className}`} aria-hidden="true">
+      {initial || <Icon name="user" className="h-4 w-4" />}
+    </span>
+  )
+}
+
 export default function Layout() {
   const [health, setHealth] = useState(null)
   const [queue, setQueue] = useState(null)
   const [reviewer, setName] = useState(getReviewer())
   const [theme, toggleTheme] = useTheme()
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1')
+  const nameInput = useRef(null)
 
+  useEffect(() => { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') }, [collapsed])
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ offline: true }))
     const load = () => api.queue({ limit: 1 }).then((q) => setQueue(q.total)).catch(() => {})
@@ -78,64 +93,112 @@ export default function Layout() {
   }, [])
 
   const linkClass = ({ isActive }) =>
-    `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+    `group relative flex items-center gap-3 rounded-lg py-2 text-sm font-medium transition-colors ${collapsed ? 'justify-center px-0' : 'px-3'} ${
       isActive ? 'bg-sidebar-active text-sidebar-active-text' : 'text-sidebar-text hover:bg-white/5 hover:text-white'
     }`
 
+  const editName = () => { setCollapsed(false); setTimeout(() => nameInput.current?.focus(), 50) }
+
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      {/* desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-white/5 bg-sidebar md:flex">
-        <div className="flex items-center gap-3 px-5 py-5">
-          <LogoMark />
-          <div className="leading-tight">
-            <div className="text-sm font-semibold text-white">Invoice Audit</div>
-            <div className="text-xs text-sidebar-text/70">Rules check. People decide.</div>
+      {/* desktop sidebar: the outer column is navy for the full page height, the inner part stays in view while the page scrolls */}
+      <div className={`hidden shrink-0 bg-sidebar transition-[width] duration-200 md:block ${collapsed ? 'w-[72px]' : 'w-64'}`}>
+        <aside className="sticky top-0 flex h-screen flex-col border-r border-white/5" aria-label="Sidebar">
+          <div className={`flex items-center gap-3 py-5 ${collapsed ? 'justify-center px-0' : 'px-5'}`}>
+            <LogoMark />
+            {!collapsed && (
+              <div className="min-w-0 leading-tight">
+                <div className="text-sm font-semibold text-white">Invoice Audit</div>
+                <div className="truncate text-xs text-sidebar-text/70">Rules check. People decide.</div>
+              </div>
+            )}
           </div>
-        </div>
-        <nav className="flex-1 space-y-1 px-3 pt-2" aria-label="Main">
-          {NAV.map(([to, text, icon]) => (
-            <NavLink key={to} to={to} end={to === '/'} className={linkClass}>
-              {({ isActive }) => (
-                <>
-                  {isActive && <span className="absolute left-0 top-1.5 h-6 w-1 rounded-r bg-sidebar-accent" />}
-                  <Icon name={icon} className={`h-5 w-5 ${isActive ? 'text-sidebar-accent' : 'text-sidebar-text/60 group-hover:text-sidebar-text'}`} />
-                  <span className="flex-1">{text}</span>
-                  {to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-2 py-0.5 text-[11px] font-semibold text-[#0B1A29]">{queue}</span>}
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="space-y-3 border-t border-white/5 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <StatusPill health={health} />
-            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+
+          <nav className="flex-1 overflow-y-auto px-3" aria-label="Main">
+            {NAV.map(({ to, text, icon, group }, idx) => {
+              const head = group !== NAV[idx - 1]?.group
+              return (
+                <div key={to}>
+                  {head && (collapsed
+                    ? <div className="mx-3 my-3 border-t border-white/10" />
+                    : <div className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-sidebar-text/50">{group}</div>)}
+                  <NavLink to={to} end={to === '/'} className={linkClass} aria-label={text}>
+                    {({ isActive }) => (
+                      <>
+                        {isActive && <span className="absolute left-0 top-1.5 h-6 w-1 rounded-r bg-sidebar-accent" />}
+                        <span className="relative">
+                          <Icon name={icon} className={`h-5 w-5 ${isActive ? 'text-sidebar-accent' : 'text-sidebar-text/60 group-hover:text-sidebar-text'}`} />
+                          {collapsed && to === '/inbox' && queue > 0 && <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-sidebar-accent ring-2 ring-sidebar" />}
+                        </span>
+                        {!collapsed && <span className="flex-1">{text}</span>}
+                        {!collapsed && to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-2 py-0.5 text-[11px] font-semibold text-[#0B1A29]">{queue}</span>}
+                        {collapsed && (
+                          <span role="tooltip" className="pointer-events-none absolute left-full z-40 ml-3 whitespace-nowrap rounded-md bg-card px-2.5 py-1 text-xs font-medium text-heading opacity-0 shadow-lg ring-1 ring-line transition-opacity group-hover:opacity-100">
+                            {text}{to === '/inbox' && queue > 0 ? ` (${queue})` : ''}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                </div>
+              )
+            })}
+          </nav>
+
+          {!collapsed && queue > 0 && (
+            <Link to="/inbox" className="mx-3 mb-3 block rounded-xl bg-white/5 p-3 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10">
+              <div className="flex items-center gap-2 text-sm font-semibold text-white"><Icon name="warning" className="h-4 w-4 text-sidebar-accent" />{queue} waiting for review</div>
+              <div className="mt-1 flex items-center gap-1 text-xs text-sidebar-accent">Open the queue <Icon name="arrow" className="h-3.5 w-3.5" /></div>
+            </Link>
+          )}
+
+          <div className={`border-t border-white/10 ${collapsed ? 'flex flex-col items-center gap-3 px-2 py-4' : 'space-y-3 p-4'}`}>
+            {collapsed ? (
+              <>
+                <button type="button" onClick={() => setCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar" className={iconBtn}><Icon name="expand" className="h-4 w-4" /></button>
+                <ThemeToggle theme={theme} onToggle={toggleTheme} />
+                <StatusPill health={health} dotOnly side="right" />
+                <button type="button" onClick={editName} aria-label="Edit your name" title={reviewer ? `Reviewing as ${reviewer}` : 'Add your name'}><Avatar name={reviewer} /></button>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <StatusPill health={health} />
+                  <div className="flex items-center gap-2">
+                    <ThemeToggle theme={theme} onToggle={toggleTheme} />
+                    <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={iconBtn}><Icon name="collapse" className="h-4 w-4" /></button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2 ring-1 ring-inset ring-white/10 focus-within:ring-sidebar-accent">
+                  <Avatar name={reviewer} />
+                  <div className="min-w-0 flex-1">
+                    <label htmlFor="reviewer" className="block text-[11px] leading-none text-sidebar-text/70">Reviewing as</label>
+                    <input
+                      id="reviewer" ref={nameInput} value={reviewer} placeholder="Add your name" title="Recorded in the audit trail. This app has no login."
+                      onChange={(e) => { setName(e.target.value); setReviewer(e.target.value) }}
+                      className="mt-1 w-full truncate border-0 !bg-transparent p-0 text-sm font-medium !text-white placeholder:!text-sidebar-text/50 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-          <div>
-            <label htmlFor="reviewer" className="text-xs text-sidebar-text/70">Reviewing as</label>
-            <input
-              id="reviewer" value={reviewer} placeholder="Your name" title="Recorded in the audit trail. This app has no login."
-              onChange={(e) => { setName(e.target.value); setReviewer(e.target.value) }}
-              className="mt-1 w-full rounded-md border border-white/10 !bg-white/5 px-2.5 py-1.5 text-sm !text-white placeholder:!text-sidebar-text/50 focus:border-sidebar-accent focus:outline-none"
-            />
-          </div>
-        </div>
-      </aside>
+        </aside>
+      </div>
 
       {/* mobile header */}
       <header className="bg-sidebar md:hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2"><LogoMark className="h-7 w-7" /><span className="text-sm font-semibold text-white">Invoice Audit</span></div>
           <div className="flex items-center gap-2">
-          <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          <StatusPill health={health} className="[&>div]:left-auto [&>div]:right-0 [&>div]:top-full [&>div]:bottom-auto [&>div]:mt-2 [&>div]:mb-0" />
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            <StatusPill health={health} side="below" />
           </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2" aria-label="Main">
-          {NAV.map(([to, text, icon]) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${isActive ? 'bg-sidebar-active text-white' : 'text-sidebar-text'}`}>
-              <Icon name={icon} className="h-4 w-4" />{text.split(' ')[0] === 'Upload' ? 'Upload' : text.replace(' intelligence', '').replace(' & evaluation', '')}
+          {NAV.map(({ to, short, icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} aria-label={short} className={({ isActive }) => `flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${isActive ? 'bg-sidebar-active text-white' : 'text-sidebar-text'}`}>
+              <Icon name={icon} className="h-4 w-4" />{short}
               {to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-1.5 text-[10px] font-semibold text-[#0B1A29]">{queue}</span>}
             </NavLink>
           ))}
@@ -146,7 +209,7 @@ export default function Layout() {
         {health?.offline && (
           <div role="alert" className="bg-bad-text px-4 py-2 text-center text-sm text-white">Can't reach the server. Start the backend, then refresh.</div>
         )}
-        <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-8"><Outlet /></main>
+        <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8"><Outlet /></main>
       </div>
     </div>
   )
