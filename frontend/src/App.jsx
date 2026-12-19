@@ -19,7 +19,7 @@ export default function App() {
         <Route path="history" element={<History />} />
         <Route path="reports" element={<Reports />} />
         <Route path="chat" element={<Chat />} />
-        <Route path="*" element={<p className="py-10 text-center text-slate-500">Page not found.</p>} />
+        <Route path="*" element={<p className="py-10 text-center text-muted">Page not found.</p>} />
       </Route>
     </Routes>
   )

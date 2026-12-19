@@ -40,12 +40,12 @@ export default function ReviewActions({ invoice, onDone, compact = false, allow 
       </div>
       {action && (
         <Modal title={`${COPY[action].title}: ${invoice.invoice_no || invoice.source_filename}`} onClose={() => setAction(null)}>
-          <label className="block text-sm font-medium text-slate-700" htmlFor="review-note">Note</label>
+          <label className="block text-sm font-medium text-body" htmlFor="review-note">Note</label>
           <textarea
             id="review-note" autoFocus rows={4} value={note} onChange={(e) => setNote(e.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           />
-          <p className="mt-1 text-xs text-slate-500">{COPY[action].hint}</p>
+          <p className="mt-1 text-xs text-muted">{COPY[action].hint}</p>
           <div className="mt-3"><ErrorBox message={error} /></div>
           <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setAction(null)}>Cancel</Button>

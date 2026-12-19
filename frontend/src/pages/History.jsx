@@ -16,7 +16,7 @@ export default function History() {
   return (
     <>
       <PageHeader title="Audit history" subtitle="Every audit, decision and correction, in order.">
-        <select value={action} onChange={(e) => { setAction(e.target.value); setPage(0) }} className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm" aria-label="Filter by action">
+        <select value={action} onChange={(e) => { setAction(e.target.value); setPage(0) }} className="rounded-md border border-line bg-card px-2 py-1.5 text-sm" aria-label="Filter by action">
           <option value="">All actions</option>
           {ACTIONS.map((a) => <option key={a} value={a}>{label(a)}</option>)}
         </select>
@@ -24,16 +24,16 @@ export default function History() {
       <Card flush>
         {loading ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorBox message={error} /></div> : data.items.length === 0 ? <Empty icon="history" title="No activity yet">Audits and decisions will be logged here.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50"><tr><Th>When</Th><Th>Invoice</Th><Th>Action</Th><Th className="hidden sm:table-cell">By</Th><Th className="hidden md:table-cell">Status change</Th><Th className="hidden lg:table-cell">Note</Th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
+            <table className="min-w-full divide-y divide-line">
+              <thead className="bg-subtle"><tr><Th>When</Th><Th>Invoice</Th><Th>Action</Th><Th className="hidden sm:table-cell">By</Th><Th className="hidden md:table-cell">Status change</Th><Th className="hidden lg:table-cell">Note</Th></tr></thead>
+              <tbody className="divide-y divide-line">
                 {data.items.map((e) => (
-                  <tr key={e.id} className="transition-colors hover:bg-indigo-50/40">
-                    <Td className="whitespace-nowrap text-slate-500">{dateTime(e.timestamp)}</Td>
-                    <Td><Link className="font-medium text-indigo-700 hover:underline" to={`/invoices/${e.invoice_id}`}>{e.invoice_no || e.invoice_id.slice(0, 8)}</Link><div className="text-xs text-slate-500">{e.vendor}</div></Td>
+                  <tr key={e.id} className="transition-colors hover:bg-accent-soft">
+                    <Td className="whitespace-nowrap text-muted">{dateTime(e.timestamp)}</Td>
+                    <Td><Link className="font-medium text-accent hover:underline" to={`/invoices/${e.invoice_id}`}>{e.invoice_no || e.invoice_id.slice(0, 8)}</Link><div className="text-xs text-muted">{e.vendor}</div></Td>
                     <Td>{label(e.action)}</Td><Td className="hidden sm:table-cell">{e.actor}</Td>
-                    <Td className="hidden whitespace-nowrap text-slate-600 md:table-cell">{e.previous_status ? `${label(e.previous_status)} → ` : ''}{label(e.new_status)}</Td>
-                    <Td className="hidden max-w-sm text-slate-600 lg:table-cell">{e.note}</Td>
+                    <Td className="hidden whitespace-nowrap text-body md:table-cell">{e.previous_status ? `${label(e.previous_status)} → ` : ''}{label(e.new_status)}</Td>
+                    <Td className="hidden max-w-sm text-body lg:table-cell">{e.note}</Td>
                   </tr>
                 ))}
               </tbody>
@@ -42,7 +42,7 @@ export default function History() {
         )}
       </Card>
       {data && data.total > PAGE && (
-        <div className="mt-3 flex items-center justify-between text-sm text-slate-600">
+        <div className="mt-3 flex items-center justify-between text-sm text-body">
           <button disabled={page === 0} onClick={() => setPage(page - 1)} className="disabled:opacity-40">← Newer</button>
           <span>{page * PAGE + 1}–{Math.min((page + 1) * PAGE, data.total)} of {data.total}</span>
           <button disabled={(page + 1) * PAGE >= data.total} onClick={() => setPage(page + 1)} className="disabled:opacity-40">Older →</button>
