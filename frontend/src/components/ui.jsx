@@ -1,16 +1,18 @@
 import { label } from '../format'
+import Icon from './Icon'
 
 const STATUS = {
   passed: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
   warning: 'bg-amber-50 text-amber-800 ring-amber-600/25',
   failed: 'bg-red-50 text-red-700 ring-red-600/20',
 }
+// Review states are neutral on purpose: green/amber/red are reserved for the audit status.
 const REVIEW = {
-  auto_passed: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+  auto_passed: 'bg-white text-slate-500 ring-slate-300',
   awaiting_review: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-  correction_requested: 'bg-amber-50 text-amber-800 ring-amber-600/25',
-  approved: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  rejected: 'bg-red-50 text-red-700 ring-red-600/20',
+  correction_requested: 'bg-white text-slate-700 ring-slate-400',
+  approved: 'bg-slate-100 text-slate-700 ring-slate-300',
+  rejected: 'bg-slate-100 text-slate-700 ring-slate-300',
 }
 const REVIEW_TEXT = {
   auto_passed: 'No review needed',
@@ -28,7 +30,7 @@ export const ReviewBadge = ({ status }) => (
   <span className={`${chip} ${REVIEW[status] || 'bg-slate-100 text-slate-600 ring-slate-500/20'}`}>{REVIEW_TEXT[status] || label(status)}</span>
 )
 export const SampleTag = () => (
-  <span className={`${chip} bg-violet-50 text-violet-700 ring-violet-600/20`} title="Synthetic sample data, not a real invoice">SAMPLE</span>
+  <span className={`${chip} bg-white text-slate-500 ring-slate-300`} title="Synthetic sample data, not a real invoice">Sample</span>
 )
 export const RuleChip = ({ rule }) => (
   <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">{rule}</span>
@@ -36,16 +38,16 @@ export const RuleChip = ({ rule }) => (
 
 export const SEVERITY = { high: 'text-red-700', medium: 'text-amber-700', low: 'text-slate-500' }
 
-export function Card({ title, action, children, className = '' }) {
+export function Card({ title, action, children, className = '', flush = false }) {
   return (
-    <section className={`rounded-lg border border-slate-200 bg-white shadow-sm ${className}`}>
+    <section className={`rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>
       {(title || action) && (
         <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
           {action}
         </header>
       )}
-      <div className="p-4">{children}</div>
+      <div className={flush ? '' : 'p-4'}>{children}</div>
     </section>
   )
 }
@@ -60,7 +62,7 @@ export function Button({ variant = 'secondary', className = '', ...props }) {
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed ${styles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed ${styles[variant]} ${className}`}
     />
   )
 }
@@ -77,14 +79,23 @@ export const ErrorBox = ({ message }) =>
     <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{message}</div>
   ) : null
 
-export const Empty = ({ children }) => <p className="py-8 text-center text-sm text-slate-500">{children}</p>
+export function Empty({ icon = 'inbox', title, children, action }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-12 text-center">
+      <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Icon name={icon} className="h-6 w-6" /></span>
+      {title && <p className="text-sm font-semibold text-slate-800">{title}</p>}
+      {children && <p className="mt-1 max-w-sm text-sm text-slate-500">{children}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
 
 export function PageHeader({ title, subtitle, children }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       <div className="flex gap-2">{children}</div>
     </div>

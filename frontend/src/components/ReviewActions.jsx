@@ -29,11 +29,11 @@ export default function ReviewActions({ invoice, onDone, compact = false, allow 
       setBusy(false)
     }
   }
-  const size = compact ? '!px-2 !py-1 text-xs' : ''
+  const size = compact ? '!px-2 !py-1 text-xs whitespace-nowrap' : ''
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className={`flex gap-2 ${compact ? 'flex-nowrap' : 'flex-wrap'}`}>
         {allow.includes('approve') && <Button variant="success" className={size} onClick={() => setAction('approve')}>Approve</Button>}
         {allow.includes('reject') && <Button variant="danger" className={size} onClick={() => setAction('reject')}>Reject</Button>}
         {allow.includes('request_correction') && <Button className={size} onClick={() => setAction('request_correction')}>Request correction</Button>}
