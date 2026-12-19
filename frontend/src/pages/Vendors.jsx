@@ -2,8 +2,10 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
-import { money } from '../format'
-import { Button, Card, Empty, ErrorBox, PageHeader, RuleChip, SampleTag, Spinner, StatusBadge, Td, Th } from '../components/ui'
+import { money, num, ruleName, shortFlag } from '../format'
+import Icon from '../components/Icon'
+import { BarList } from '../components/charts'
+import { Button, Card, Empty, ErrorBox, PageHeader, RuleChip, SampleTag, Spinner, StatCard, StatusBadge, Td, Th } from '../components/ui'
 
 function VendorDetail({ vkey }) {
   const { data, error, loading } = useAsync(() => api.vendor(vkey), [vkey])
@@ -46,19 +48,52 @@ export default function Vendors() {
     <>
       <PageHeader title="Vendor intelligence" subtitle="Each invoice is compared with that vendor's own history." />
 
-      <Card title={`Anomaly flags (${anomalies.data?.items.length ?? 0})`} className="mb-5">
+      {(() => {
+        const list = vendors.data?.items || []
+        const spend = list.reduce((a, v) => a + v.total_spend, 0)
+        const flagged = anomalies.data?.items.length ?? 0
+        const rows = [...list].sort((a, b) => b.total_spend - a.total_spend).slice(0, 8).map((v) => ({
+          label: v.vendor, value: v.total_spend, display: money(v.total_spend),
+          color: v.anomaly_flags ? 'var(--c-chart-3)' : 'var(--c-chart-1)',
+          hint: `${v.vendor}: ${money(v.total_spend)} across ${v.invoice_count} invoice(s)${v.anomaly_flags ? `, ${v.anomaly_flags} flag(s)` : ''}`,
+        }))
+        return (
+          <div className="mb-6 space-y-6">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+              <StatCard icon="vendors" label="Vendors" value={num(list.length)} hint="with at least one invoice" />
+              <StatCard icon="rupee" tone="info" label="Total spend" value={money(spend)} hint="flagged duplicates not counted" className="col-span-2 lg:col-span-1" />
+              <StatCard icon="warning" tone={flagged ? 'warn' : 'ok'} label="Anomalies" value={num(flagged)} hint={flagged ? 'invoices flagged against vendor history' : 'nothing unusual'} className="col-span-2 lg:col-span-1" />
+            </div>
+            {rows.length > 0 && (
+              <Card title="Spend per vendor" action={<span className="hidden items-center gap-3 text-xs text-muted sm:flex"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--c-chart-1)' }} />No flags</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--c-chart-3)' }} />Has anomaly flags</span></span>}>
+                <BarList rows={rows} />
+              </Card>
+            )}
+          </div>
+        )
+      })()}
+
+      <Card title={`Anomaly flags (${anomalies.data?.items.length ?? 0})`} className="mb-6">
         {anomalies.loading ? <Spinner /> : anomalies.error ? <ErrorBox message={anomalies.error} /> : anomalies.data.items.length === 0 ? (
-          <Empty icon="vendors" title="No anomalies" action={<Link to="/"><Button>Load sample data</Button></Link>}>Unusual amounts or changed GSTINs will appear here.</Empty>
+          <Empty icon="vendors" title="No anomalies" action={<Link to="/upload"><Button>Load sample data</Button></Link>}>Unusual amounts or changed GSTINs will appear here.</Empty>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="-my-1 divide-y divide-line">
             {anomalies.data.items.map((a) => (
-              <li key={a.id} className="py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link className="text-sm font-medium text-accent hover:underline" to={`/invoices/${a.id}`}>{a.invoice_no || a.source_filename}</Link>
-                  <span className="text-sm text-body">{a.vendor}</span><span className="num text-sm text-muted">{money(a.total)}</span>
+              <li key={a.id}>
+                <Link to={`/invoices/${a.id}`} className="row-link -mx-4 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+                  <span className="text-sm font-semibold text-accent">{a.invoice_no || a.source_filename}</span>
+                  <span className="text-sm text-body">{a.vendor}</span>
+                  <span className="num text-sm font-medium text-heading">{money(a.total)}</span>
                   <StatusBadge status={a.audit_status} />{a.is_sample && <SampleTag />}
-                </div>
-                {a.vendor_flags.map((f) => <p key={f.rule} className="mt-1 text-sm text-body"><RuleChip rule={f.rule} /> <span className="ml-1">{f.message}</span></p>)}
+                  <div className="flex basis-full flex-col gap-0.5 sm:ml-0">
+                    {a.vendor_flags.map((f) => (
+                      <p key={f.rule} className="flex items-center gap-1.5 text-sm text-body" title={`Rule: ${f.rule}`}>
+                        <Icon name="warning" className="h-4 w-4 shrink-0 text-warn-text" />
+                        <span className="font-medium text-heading">{ruleName(f.rule)}</span><span className="text-muted">· {shortFlag(f, t)}</span>
+                      </p>
+                    ))}
+                  </div>
+                </Link>
               </li>
             ))}
           </ul>
@@ -80,8 +115,8 @@ export default function Vendors() {
               <tbody className="divide-y divide-line">
                 {vendors.data.items.map((v) => (
                   <Fragment key={v.key}>
-                    <tr className="cursor-pointer transition-colors hover:bg-accent-soft" onClick={() => setOpen(open === v.key ? null : v.key)}>
-                      <Td className="font-medium text-heading">{open === v.key ? '▾' : '▸'} {v.vendor}</Td>
+                    <tr className="row-link" onClick={() => setOpen(open === v.key ? null : v.key)}>
+                      <Td className="font-medium text-heading"><span className="inline-flex items-center gap-2"><Icon name="chevron" className={`h-3.5 w-3.5 text-muted transition-transform ${open === v.key ? 'rotate-90' : ''}`} />{v.vendor}</span></Td>
                       <Td className="num">{v.invoice_count}</Td><Td className="num hidden sm:table-cell">{money(v.total_spend)}</Td><Td className="num hidden md:table-cell">{money(v.average_amount)}</Td>
                       <Td className={`num hidden sm:table-cell ${v.gstin_count > 1 ? 'font-semibold text-bad-text' : ''}`}>{v.gstin_count}</Td>
                       <Td className={`num ${v.anomaly_flags ? 'font-semibold text-warn-text' : 'text-muted'}`}>{v.anomaly_flags}</Td>

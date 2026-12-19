@@ -84,7 +84,7 @@ export default function Upload() {
     <>
       <PageHeader title="Upload & audit" subtitle="Drop an invoice. It is read, checked and routed for you." />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <div className="mb-4 inline-flex rounded-lg bg-subtle p-0.5 text-sm" role="tablist">
             {[['single', 'Single invoice'], ['batch', 'Batch']].map(([k, t]) => (
@@ -134,7 +134,7 @@ export default function Upload() {
       </div>
 
       {busy && <Spinner text="Running the audit…" />}
-      {batch && <div className="mt-5"><BatchResult batch={batch} /></div>}
+      {batch && <div className="mt-6"><BatchResult batch={batch} /></div>}
     </>
   )
 }

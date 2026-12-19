@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { dateTime, money } from '../format'
@@ -16,7 +16,10 @@ const TABS = [
 ]
 
 export default function Inbox() {
-  const [tab, setTab] = useState('review')
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const start = params.get('tab')
+  const [tab, setTab] = useState(TABS.some(([k]) => k === start) ? start : 'review')
   const [q, setQ] = useState('')
   const [search, setSearch] = useState('')
 
@@ -34,10 +37,10 @@ export default function Inbox() {
     <>
       <PageHeader title="Review queue" subtitle="Warning and Failed invoices wait here for a decision." />
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-subtle p-0.5 text-sm">
+        <div className="flex max-w-full gap-0.5 rounded-lg bg-subtle p-0.5 text-xs sm:gap-1 sm:text-sm">
           {TABS.map(([k, t]) => (
-            <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-md px-3 py-1.5 font-medium transition-colors ${tab === k ? 'bg-card text-heading shadow-sm' : 'text-muted hover:text-heading'}`}>
-              {t} {tabCount[k] !== undefined && <span className="num text-xs text-muted">{tabCount[k]}</span>}
+            <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-md px-2 py-1.5 font-medium sm:px-3 transition-colors ${tab === k ? 'bg-card text-heading shadow-sm' : 'text-muted hover:text-heading'}`}>
+              {k === 'review' ? <><span className="sm:hidden">Review</span><span className="hidden sm:inline">Needs review</span></> : t} {tabCount[k] !== undefined && <span className="num text-xs text-muted">{tabCount[k]}</span>}
             </button>
           ))}
         </div>
@@ -51,28 +54,31 @@ export default function Inbox() {
       <Card flush>
         {list.loading ? <div className="px-4"><Spinner /></div> : list.error ? <div className="p-4"><ErrorBox message={list.error} /></div> : rows.length === 0 ? (
           tab === 'review' ? (
-          <Empty icon="check" title="You're all caught up" action={<Link to="/"><Button variant="primary">Upload an invoice</Button></Link>}>Nothing is waiting for a decision.</Empty>
+          <Empty icon="check" title="You're all caught up" action={<Link to="/upload"><Button variant="primary">Upload an invoice</Button></Link>}>Nothing is waiting for a decision.</Empty>
         ) : (
           <Empty icon="inbox" title={search ? 'No matches' : 'Nothing here yet'}>{search ? 'Try a different search.' : 'Audited invoices will show up in this list.'}</Empty>
         )
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-line">
-              <thead className="bg-subtle"><tr><Th>Invoice</Th><Th className="hidden sm:table-cell">Vendor</Th><Th>Total</Th><Th>Audit</Th><Th className="hidden md:table-cell">Score</Th><Th className="hidden lg:table-cell">Why</Th>{tab !== 'review' && <Th className="hidden md:table-cell">Review</Th>}<Th className="hidden sm:table-cell">{tab === 'review' ? 'Decision' : 'Audited'}</Th></tr></thead>
+          <div className="overflow-x-auto lg:overflow-visible">
+            <table className="w-full divide-y divide-line">
+              <thead className="bg-subtle"><tr>
+                <Th>Invoice</Th><Th>Total</Th><Th>Audit</Th>
+                <Th className="hidden md:table-cell">Why</Th>
+                {tab !== 'review' && <Th className="hidden lg:table-cell">Review</Th>}
+                <Th className="hidden lg:table-cell">{tab === 'review' ? 'Decision' : 'Audited'}</Th>
+              </tr></thead>
               <tbody className="divide-y divide-line">
                 {rows.map((i) => (
-                  <tr key={i.id} className="transition-colors hover:bg-accent-soft">
-                    <Td>
-                      <Link to={`/invoices/${i.id}`} className="font-medium text-accent hover:underline">{i.invoice_no || i.source_filename}</Link>
-                      <div className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-xs text-muted">{i.date || 'no date'} {i.is_sample && <SampleTag />}</div>
+                  <tr key={i.id} className="row-link" onClick={(e) => !e.target.closest('a,button') && navigate(`/invoices/${i.id}`)}>
+                    <Td className="!px-3">
+                      <div className="flex items-center gap-1.5"><Link to={`/invoices/${i.id}`} className="font-semibold text-accent hover:underline">{i.invoice_no || i.source_filename}</Link>{i.is_sample && <SampleTag />}</div>
+                      <div className="mt-0.5 max-w-[20rem] text-xs text-muted">{i.vendor || 'Unknown vendor'} · <span className="whitespace-nowrap">{i.date || 'no date'}</span></div>
                     </Td>
-                    <Td className="hidden min-w-[9rem] sm:table-cell">{i.vendor || <span className="text-muted">unknown</span>}</Td>
-                    <Td className="num whitespace-nowrap">{money(i.total)}</Td>
-                    <Td><StatusBadge status={i.audit_status} /></Td>
-                    <Td className="hidden md:table-cell"><RiskScore score={i.risk_score} /></Td>
-                    <Td className="hidden lg:table-cell"><div className="flex max-w-xs flex-wrap gap-1">{i.rules_fired.length ? i.rules_fired.map((r) => <RuleChip key={r} rule={r} />) : <span className="text-muted">no issues</span>}</div></Td>
-                    {tab !== 'review' && <Td className="hidden md:table-cell"><ReviewBadge status={i.review_status} /></Td>}
-                    <Td className="hidden whitespace-nowrap sm:table-cell">
+                    <Td className="num whitespace-nowrap !px-3 font-medium text-heading">{money(i.total)}</Td>
+                    <Td className="!px-3"><div className="flex flex-col items-start gap-1.5"><StatusBadge status={i.audit_status} /><RiskScore score={i.risk_score} /></div></Td>
+                    <Td className="hidden !px-3 md:table-cell"><div className="flex max-w-md flex-wrap gap-1">{i.rules_fired.length ? i.rules_fired.map((r) => <RuleChip key={r} rule={r} />) : <span className="text-muted">No issues</span>}</div></Td>
+                    {tab !== 'review' && <Td className="hidden !px-3 lg:table-cell"><ReviewBadge status={i.review_status} /></Td>}
+                    <Td className="hidden whitespace-nowrap !px-3 lg:table-cell">
                       {tab === 'review'
                         ? <ReviewActions compact invoice={i} onDone={list.reload} allow={i.review_status === 'correction_requested' ? ['reject'] : undefined} />
                         : <span className="text-xs text-muted">{dateTime(i.created_at)}</span>}

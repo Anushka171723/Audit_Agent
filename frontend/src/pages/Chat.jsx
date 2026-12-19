@@ -32,8 +32,8 @@ export default function Chat() {
         <div className="mt-2 flex flex-wrap gap-2">{EXAMPLES.map((e) => <button key={e} onClick={() => ask(e)} className="rounded-full bg-subtle px-3 py-1 text-xs font-medium text-body transition-colors hover:bg-accent-soft hover:text-accent">{e}</button>)}</div>
         <div className="mt-3"><ErrorBox message={error} /></div>
       </Card>
-      {log.length === 0 && <Card className="mt-5"><Empty icon="chat" title="Ask your first question">Try one of the suggestions above.</Empty></Card>}
-      <div className="mt-5 space-y-4">
+      {log.length === 0 && <div className="mt-8"><Empty compact icon="chat" title="Ask your first question">Pick a suggestion above or type your own.</Empty></div>}
+      <div className="mt-6 space-y-4">
         {log.map((m, n) => (
           <Card key={n}>
             <p className="text-sm font-medium text-heading">{m.q}</p>

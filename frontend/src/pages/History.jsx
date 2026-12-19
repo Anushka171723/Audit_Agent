@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { dateTime, label } from '../format'
@@ -9,6 +9,7 @@ const ACTIONS = ['audited', 'approved', 'rejected', 'correction_requested', 'fie
 const PAGE = 50
 
 export default function History() {
+  const navigate = useNavigate()
   const [action, setAction] = useState('')
   const [page, setPage] = useState(0)
   const { data, error, loading } = useAsync(() => api.history({ action, skip: page * PAGE, limit: PAGE }), [action, page])
@@ -28,7 +29,7 @@ export default function History() {
               <thead className="bg-subtle"><tr><Th>When</Th><Th>Invoice</Th><Th>Action</Th><Th className="hidden sm:table-cell">By</Th><Th className="hidden md:table-cell">Status change</Th><Th className="hidden lg:table-cell">Note</Th></tr></thead>
               <tbody className="divide-y divide-line">
                 {data.items.map((e) => (
-                  <tr key={e.id} className="transition-colors hover:bg-accent-soft">
+                  <tr key={e.id} className="row-link" onClick={(ev) => !ev.target.closest('a,button') && navigate(`/invoices/${e.invoice_id}`)}>
                     <Td className="whitespace-nowrap text-muted">{dateTime(e.timestamp)}</Td>
                     <Td><Link className="font-medium text-accent hover:underline" to={`/invoices/${e.invoice_id}`}>{e.invoice_no || e.invoice_id.slice(0, 8)}</Link><div className="text-xs text-muted">{e.vendor}</div></Td>
                     <Td>{label(e.action)}</Td><Td className="hidden sm:table-cell">{e.actor}</Td>

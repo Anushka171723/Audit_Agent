@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
-import { dateTime, label, money } from '../format'
+import { dateTime, indianise, label, money } from '../format'
 import Markdown from '../components/Markdown'
 import ReviewActions from '../components/ReviewActions'
 import { Button, Card, ErrorBox, ReviewBadge, RiskScore, RuleChip, SEVERITY, SampleTag, Spinner, StatusBadge, Td, Th } from '../components/ui'
@@ -39,7 +39,7 @@ function Timeline({ events, chain }) {
         </span>
       )}
     >
-      <ol className="relative space-y-5 border-l border-line pl-5">
+      <ol className="relative space-y-6 border-l border-line pl-5">
         {events.map((e) => (
           <li key={e.id} className="relative">
             <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-card ${EVENT_DOT[e.action] || 'bg-muted'}`} />
@@ -152,7 +152,7 @@ export default function InvoiceDetail() {
   return (
     <>
       <div className="mb-1 text-sm"><Link to="/inbox" className="text-accent hover:underline">← Review queue</Link></div>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-heading">
             {i.invoice_no || <span className="text-muted">No invoice number</span>}
@@ -163,7 +163,7 @@ export default function InvoiceDetail() {
         <div className="text-right"><div className="num text-2xl font-semibold text-heading">{money(i.total)}</div><RiskScore score={i.risk_score} /></div>
       </div>
 
-      <Card className="mb-5">
+      <Card className="mb-6">
         {open ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -180,15 +180,15 @@ export default function InvoiceDetail() {
         )}
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div className="space-y-5 lg:col-span-3">
+      <div className="grid gap-6 lg:grid-cols-5">
+        <div className="space-y-6 lg:col-span-3">
           <Card title={`Findings (${i.issue_count})`}>
             {i.issues.length === 0 ? <p className="text-sm text-ok-text">No rule fired. Every deterministic check passed.</p> : (
               <ul className="divide-y divide-line">
                 {i.issues.map((x, n) => (
                   <li key={n} className="flex items-start gap-3 py-3">
                     <span className={`mt-0.5 w-14 shrink-0 text-xs font-semibold uppercase ${SEVERITY[x.severity]}`}>{x.severity}</span>
-                    <div className="min-w-0"><RuleChip rule={x.rule} /><p className="mt-1 break-words text-sm text-body">{x.message}</p></div>
+                    <div className="min-w-0"><RuleChip rule={x.rule} /><p className="mt-1 break-words text-sm text-body">{indianise(x.message)}</p></div>
                   </li>
                 ))}
               </ul>
@@ -235,7 +235,7 @@ export default function InvoiceDetail() {
           <AskBox id={i.id} />
         </div>
 
-        <div className="space-y-5 lg:col-span-2">
+        <div className="space-y-6 lg:col-span-2">
           <Timeline events={i.events} chain={i.event_chain} />
         </div>
       </div>
