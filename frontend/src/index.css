@@ -1,13 +1,112 @@
 @import "tailwindcss";
 
-@theme {
+/* Dark mode is a class on <html> (set by src/theme.js), not the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Theme: Navy + Teal. Every colour in the UI comes from these variables, so a
+   component never needs to know which mode it is in.
+   Values given in the design brief are used as-is; the few marked "derived"
+   fill gaps the brief did not specify (contrast-safe badge text, soft tints).
+   --------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  --c-bg: #F6F8FA;
+  --c-card: #FFFFFF;
+  --c-subtle: #EDF1F5;            /* derived: table headers, tab tracks, chips */
+  --c-line: #D9E2EC;
+  --c-heading: #102A43;
+  --c-body: #334E68;
+  --c-muted: #627D98;
+
+  --c-accent: #0E7C7B;
+  --c-accent-hover: #0A6363;
+  --c-on-accent: #FFFFFF;         /* derived */
+  --c-accent-soft: rgb(14 124 123 / 0.09);   /* derived */
+
+  --c-sidebar: #0F2A43;
+  --c-sidebar-text: #C7D3E0;
+  --c-sidebar-active: #16405F;
+  --c-sidebar-active-text: #FFFFFF;
+  --c-sidebar-accent: #2AB7B4;    /* derived: teal that stays legible on navy */
+
+  /* status: fill colours straight from the brief; -text is a darker derived shade for AA contrast on tints */
+  --c-ok: #16A34A;   --c-ok-text: #15803D;   --c-ok-soft: rgb(22 163 74 / 0.10);
+  --c-warn: #D97706; --c-warn-text: #B45309; --c-warn-soft: rgb(217 119 6 / 0.12);
+  --c-bad: #DC2626;  --c-bad-text: #B91C1C;  --c-bad-soft: rgb(220 38 38 / 0.09);
+  --c-info: #2563EB; --c-info-text: #1D4ED8; --c-info-soft: rgb(37 99 235 / 0.09);
+
+  --c-chart-1: #0E7C7B; --c-chart-2: #24507A; --c-chart-3: #D97706; --c-chart-4: #16A34A; --c-chart-5: #DC2626;
+}
+
+.dark {
+  color-scheme: dark;
+  --c-bg: #0B1A29;
+  --c-card: #12263A;
+  --c-subtle: #0F2133;            /* derived */
+  --c-line: #243B53;
+  --c-heading: #F0F4F8;
+  --c-body: #C7D3E0;
+  --c-muted: #829AB1;
+
+  --c-accent: #2AB7B4;
+  --c-accent-hover: #34D1CE;
+  --c-on-accent: #0B1A29;         /* derived: dark text on the light teal */
+  --c-accent-soft: rgb(42 183 180 / 0.15);   /* derived */
+
+  --c-sidebar: #081521;
+  --c-sidebar-text: #9FB3C8;
+  --c-sidebar-active: #16405F;
+  --c-sidebar-active-text: #FFFFFF;
+  --c-sidebar-accent: #2AB7B4;
+
+  --c-ok: #4ADE80;   --c-ok-text: #4ADE80;   --c-ok-soft: rgb(74 222 128 / 0.14);
+  --c-warn: #FBBF24; --c-warn-text: #FBBF24; --c-warn-soft: rgb(251 191 36 / 0.14);
+  --c-bad: #F87171;  --c-bad-text: #F87171;  --c-bad-soft: rgb(248 113 113 / 0.14);
+  --c-info: #60A5FA; --c-info-text: #60A5FA; --c-info-soft: rgb(96 165 250 / 0.14);
+
+  /* derived: the light-mode chart ramp lightened so the navy-ish #24507A stays visible on dark cards */
+  --c-chart-1: #2AB7B4; --c-chart-2: #6FA3D6; --c-chart-3: #FBBF24; --c-chart-4: #4ADE80; --c-chart-5: #F87171;
+}
+
+@theme inline {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-bg: var(--c-bg);
+  --color-card: var(--c-card);
+  --color-subtle: var(--c-subtle);
+  --color-line: var(--c-line);
+  --color-heading: var(--c-heading);
+  --color-body: var(--c-body);
+  --color-muted: var(--c-muted);
+
+  --color-accent: var(--c-accent);
+  --color-accent-hover: var(--c-accent-hover);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent-soft: var(--c-accent-soft);
+
+  --color-sidebar: var(--c-sidebar);
+  --color-sidebar-text: var(--c-sidebar-text);
+  --color-sidebar-active: var(--c-sidebar-active);
+  --color-sidebar-active-text: var(--c-sidebar-active-text);
+  --color-sidebar-accent: var(--c-sidebar-accent);
+
+  --color-ok: var(--c-ok);     --color-ok-text: var(--c-ok-text);     --color-ok-soft: var(--c-ok-soft);
+  --color-warn: var(--c-warn); --color-warn-text: var(--c-warn-text); --color-warn-soft: var(--c-warn-soft);
+  --color-bad: var(--c-bad);   --color-bad-text: var(--c-bad-text);   --color-bad-soft: var(--c-bad-soft);
+  --color-info: var(--c-info); --color-info-text: var(--c-info-text); --color-info-soft: var(--c-info-soft);
+
+  --color-chart-1: var(--c-chart-1); --color-chart-2: var(--c-chart-2); --color-chart-3: var(--c-chart-3);
+  --color-chart-4: var(--c-chart-4); --color-chart-5: var(--c-chart-5);
 }
 
-body {
-  @apply bg-slate-50 text-slate-800 antialiased;
+@layer base {
+  body { @apply bg-bg text-body antialiased; }
+  /* native form controls follow the theme (utilities on a control still win over these) */
+  input, select, textarea { background-color: var(--c-card); color: var(--c-heading); }
+  input::placeholder, textarea::placeholder { color: var(--c-muted); opacity: 0.8; }
+  option { background-color: var(--c-card); color: var(--c-heading); }
+  :focus-visible { outline-color: var(--c-accent); }
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
-}
+.num { font-variant-numeric: tabular-nums; }
