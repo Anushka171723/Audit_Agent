@@ -19,6 +19,7 @@ class ChatService:
         invoice = self.repo.get_invoice(invoice_id) if invoice_id else None
         if invoice_id and invoice is None:
             raise LookupError("Invoice not found")
+        llm_answered = False  # only true when the LLM really phrased the answer
         with legacy_db.use_database(self.repo.db):
             intent = legacy_chat._classify_intent(question)
             if invoice is not None and intent == "current":
@@ -30,6 +31,7 @@ class ChatService:
                 if use_llm:
                     try:
                         text = legacy_chat._answer_current_invoice_llm(question, data, report)
+                        llm_answered = True
                     except Exception:  # fall back to the deterministic answerer
                         text = legacy_chat._answer_current_invoice_rules(question, data, audit, report)
                 else:
@@ -41,4 +43,4 @@ class ChatService:
                 text = legacy_chat._run_analytics(question)
             else:
                 text = legacy_chat._run_db_search(question)
-        return {"answer": text, "intent": intent, "llm_used": use_llm}
+        return {"answer": text, "intent": intent, "llm_used": llm_answered}
