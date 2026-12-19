@@ -72,6 +72,36 @@ def _add_issue(issues: list[dict], field: str, message: str, severity: str, rule
     )
 
 
+# A specific rule says more than the generic "field is missing" one about the same field, so the generic
+# finding is dropped when its field is already covered by one of these.
+SPECIFIC_RULES_BY_FIELD = {
+    "gstin": {"GSTIN_MISSING", "GSTIN_FORMAT_INVALID", "GSTIN_CHECKSUM_INVALID"},
+    "amount": {"AMOUNT_NOT_POSITIVE"},
+    "total": {"TOTAL_NOT_POSITIVE", "TOTAL_MISMATCH"},
+    "date": {"FUTURE_DATE"},
+}
+# Rules that describe one problem per invoice however many routes detected it (an extraction flag and
+# a built-in or context check can both fire). The later, richer finding wins.
+ONE_PER_INVOICE = {"DUPLICATE_INVOICE", "FUTURE_DATE", "POOR_OCR", "GSTIN_MISSING", "HIGH_VALUE"}
+
+
+def dedupe_issues(issues: list[dict]) -> list[dict]:
+    """One problem, one finding. Applied once, inside audit_invoice, so the score, the queue chips, the
+    invoice page, the audit trail and the CSV all see the same set."""
+    covered = {(i["field"], i["rule"]) for i in issues}
+    keep: dict[tuple, dict] = {}
+    order: list[tuple] = []
+    for issue in issues:
+        field, rule = issue["field"], issue["rule"]
+        if rule == "MISSING_REQUIRED_FIELD" and any((field, r) in covered for r in SPECIFIC_RULES_BY_FIELD.get(field, ())):
+            continue
+        key = (rule,) if rule in ONE_PER_INVOICE else (rule, field)
+        if key not in keep:
+            order.append(key)
+        keep[key] = issue
+    return [keep[k] for k in order]
+
+
 def _to_float(value: object) -> float:
     try:
         return float(value)
@@ -164,7 +194,10 @@ def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) ->
             continue  # Already checked above
         if not invoice_data.get(field):
             severity = "high" if field in ["date", "total"] else "medium"
-            _add_issue(issues, field, f"{field} is missing", severity, "MISSING_REQUIRED_FIELD")
+            if field == "gstin":
+                _add_issue(issues, "gstin", "GSTIN is missing", "medium", "GSTIN_MISSING")
+            else:
+                _add_issue(issues, field, f"{field} is missing", severity, "MISSING_REQUIRED_FIELD")
 
     for flag in audit_flags:
         issue = AUDIT_FLAG_ISSUES.get(flag)
@@ -264,6 +297,7 @@ def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) ->
     for extra in extra_issues or []:
         _add_issue(issues, extra["field"], extra["message"], extra["severity"], extra.get("rule", "UNSPECIFIED"))
 
+    issues = dedupe_issues(issues)
     score = calculate_risk_score(issues)
     
     # Check if there are critical issues that prevent "passed" status

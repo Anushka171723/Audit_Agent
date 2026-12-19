@@ -112,3 +112,13 @@ def test_sample_invoices_are_reviewable_like_real_ones(client):
     target = q["items"][0]
     r = client.post(f"/api/invoices/{target['id']}/review", json={"action": "request_correction", "note": "demo"})
     assert r.status_code == 200 and r.json()["is_sample"] is True
+
+
+def test_sample_4001_has_one_gstin_finding_and_is_scored_once(client):
+    """Before de-duplication SMP-4001 had a generic 'missing field' AND 'GSTIN missing' finding (3 findings,
+    score 70). It now has 2 findings and score 80."""
+    client.post("/api/samples/load")
+    items = client.get("/api/invoices?limit=100").json()["items"]
+    inv = client.get("/api/invoices/" + next(i["id"] for i in items if i["invoice_no"] == "SMP-4001")).json()
+    assert sorted(i["rule"] for i in inv["issues"]) == ["GSTIN_MISSING", "VENDOR_FIRST_TIME_HIGH_VALUE"]
+    assert inv["risk_score"] == 80

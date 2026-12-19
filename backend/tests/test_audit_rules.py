@@ -160,7 +160,8 @@ def test_non_positive_amounts_are_flagged():
     by_message = {i["message"]: i["severity"] for i in result["issues"]}
     assert by_message["Amount should be greater than zero"] == "high"
     assert by_message["Total should be greater than zero"] == "high"
-    assert by_message["amount is missing"] == "medium"
+    # de-duplicated: the specific finding replaces the generic "amount is missing" for the same field
+    assert "amount is missing" not in by_message and "total is missing" not in by_message
 
 
 # ---------------------------------------------------------------- high value
