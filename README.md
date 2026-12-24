@@ -151,7 +151,7 @@ Captured from the running app in sample mode (all data is synthetic).
 | ![Upload and sample mode](docs/screenshots/upload-and-sample-mode.png) | ![Invoice detail](docs/screenshots/invoice-detail.png) |
 | ![Vendor intelligence](docs/screenshots/vendor-intelligence.png) | ![Reports and evaluation](docs/screenshots/reports-and-evaluation.png) |
 
-The theme is Ink + Magenta on a warm cream background (magenta is the brand accent only; Passed, Warning and Failed keep green, amber and red). Light is the default; the sun/moon button in the sidebar switches to dark mode and the choice is remembered in the browser. The sidebar collapses to icons. Rule codes (for example `DUPLICATE_INVOICE`) are shown in plain language ("Duplicate invoice") with the code kept in a tooltip, and rupee amounts use Indian digit grouping.
+The theme is Ink + Magenta on a warm cream background (magenta is the brand accent only; Passed, Warning and Failed keep green, amber and red). Light is the default; the sun/moon button in the top bar switches to dark mode and the choice is remembered in the browser. The sidebar collapses to icons. Rule codes (for example `DUPLICATE_INVOICE`) are shown in plain language ("Duplicate invoice") with the code kept in a tooltip, and rupee amounts use Indian digit grouping.
 
 | | |
 |---|---|
@@ -166,7 +166,7 @@ Sign-in and sign-up (light and dark), and the phone navigation with the account 
 
 <img src="docs/screenshots/mobile-login.png" alt="Login on mobile" width="180"> <img src="docs/screenshots/mobile-nav-more-dark.png" alt="Mobile More menu with name and Log out, dark" width="180"> <img src="docs/screenshots/mobile-invoice-detail.png" alt="Invoice detail on mobile" width="180"> <img src="docs/screenshots/mobile-invoice-detail-dark.png" alt="Invoice detail on mobile, dark" width="180">
 
-The layout is responsive; on a phone the sidebar becomes a top bar (light and dark):
+The layout is responsive; on desktop and tablet the navigation is a sticky top bar (the last three items fold into a More menu below 1024px), and on a phone it becomes a bottom bar with a More sheet (light and dark):
 
 <img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on mobile, light" width="200"> <img src="docs/screenshots/mobile-dashboard-dark.png" alt="Dashboard on mobile, dark" width="200"> <img src="docs/screenshots/mobile-review-queue.png" alt="Review queue on mobile, light" width="200"> <img src="docs/screenshots/mobile-review-queue-dark.png" alt="Review queue on mobile, dark" width="200">
 
