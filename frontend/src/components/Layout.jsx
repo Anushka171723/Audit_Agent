@@ -93,7 +93,7 @@ export default function Layout() {
   }, [])
 
   const linkClass = ({ isActive }) =>
-    `group relative flex items-center gap-3 rounded-lg py-2 text-sm font-medium transition-colors ${collapsed ? 'justify-center px-0' : 'px-3'} ${
+    `group relative flex items-center gap-3 rounded-lg py-2 [@media(max-height:700px)]:py-1.5 text-sm font-medium transition-colors ${collapsed ? 'justify-center px-0' : 'px-3'} ${
       isActive ? 'bg-sidebar-active text-sidebar-active-text' : 'text-sidebar-text hover:bg-white/5 hover:text-white'
     }`
 
@@ -105,7 +105,7 @@ export default function Layout() {
       {/* desktop sidebar: the outer column is navy for the full page height, the inner part stays in view while the page scrolls */}
       <div className={`hidden shrink-0 bg-sidebar transition-[width] duration-200 md:block ${collapsed ? 'w-[72px]' : 'w-64'}`}>
         <aside className="sticky top-0 flex h-screen flex-col border-r border-white/5" aria-label="Sidebar">
-          <div className={`flex items-center gap-3 py-5 ${collapsed ? 'justify-center px-0' : 'px-5'}`}>
+          <div className={`flex items-center gap-3 py-5 [@media(max-height:700px)]:py-3 ${collapsed ? 'justify-center px-0' : 'px-5'}`}>
             <LogoMark />
             {!collapsed && (
               <div className="min-w-0 leading-tight">
@@ -122,7 +122,7 @@ export default function Layout() {
                 <div key={to}>
                   {head && (collapsed
                     ? <div className="mx-3 my-3 border-t border-white/10" />
-                    : <div className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-sidebar-text/50">{group}</div>)}
+                    : <div className="px-3 pb-1 pt-4 [@media(max-height:700px)]:pt-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-text/50">{group}</div>)}
                   <NavLink to={to} end={to === '/'} className={linkClass} aria-label={text}>
                     {({ isActive }) => (
                       <>
@@ -144,16 +144,16 @@ export default function Layout() {
                 </div>
               )
             })}
+            {!collapsed && queue > 0 && (
+              <Link to="/inbox" className="mx-0 mb-3 mt-4 block rounded-xl bg-white/5 p-3 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10">
+                <div className="flex items-center gap-2 text-sm font-semibold text-white"><Icon name="warning" className="h-4 w-4 text-sidebar-accent" />{queue} waiting for review</div>
+                <div className="mt-1 flex items-center gap-1 text-xs text-sidebar-accent">Open the queue <Icon name="arrow" className="h-3.5 w-3.5" /></div>
+              </Link>
+            )}
           </nav>
 
-          {!collapsed && queue > 0 && (
-            <Link to="/inbox" className="mx-3 mb-3 block rounded-xl bg-white/5 p-3 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white"><Icon name="warning" className="h-4 w-4 text-sidebar-accent" />{queue} waiting for review</div>
-              <div className="mt-1 flex items-center gap-1 text-xs text-sidebar-accent">Open the queue <Icon name="arrow" className="h-3.5 w-3.5" /></div>
-            </Link>
-          )}
 
-          <div className={`border-t border-white/10 ${collapsed ? 'flex flex-col items-center gap-3 px-2 py-4' : 'space-y-3 p-4'}`}>
+          <div className={`border-t border-white/10 ${collapsed ? 'flex flex-col items-center gap-3 px-2 py-4' : 'space-y-3 p-4 [@media(max-height:700px)]:space-y-2 [@media(max-height:700px)]:py-3'}`}>
             {collapsed ? (
               <>
                 <button type="button" onClick={() => setCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar" className={iconBtn}><Icon name="expand" className="h-4 w-4" /></button>
