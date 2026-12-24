@@ -2,31 +2,20 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 
 from ..container import Container
 from ..repository import serialize
 from ..rules.audit import RULE_CATALOGUE
 from ..extraction.doc_gate import NotAnInvoice
 from ..services.audit_service import save_upload
-from .deps import get_container
+from .deps import get_container, require_user
 from .views import invoice_detail, invoice_summary
 
 router = APIRouter(prefix="/api")
 
 ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp", ".pdf"}
 AUDIT_STATUSES = {"passed", "warning", "failed"}
-
-
-def actor_name(x_reviewer: Optional[str], default: str = "reviewer") -> str:
-    """Who performed an action. There is no authentication: this is a self-declared label taken
-    from the X-Reviewer header / request body, recorded in the audit trail as-is."""
-    return (x_reviewer or default).strip()[:80] or default
-
-
-@router.get("/health")
-def health(c: Container = Depends(get_container)):
-    return {"status": "ok", "demo_mode": c.settings.demo_mode, "llm_enabled": c.settings.llm_enabled}
 
 
 @router.get("/rules")
@@ -63,10 +52,10 @@ def audit_upload(c: Container, filename: str, data: bytes, actor: str, batch_id:
 
 
 @router.post("/invoices/audit")
-async def audit_invoice_upload(file: UploadFile = File(...), x_reviewer: Optional[str] = Header(None),
+async def audit_invoice_upload(file: UploadFile = File(...), user: dict = Depends(require_user),
                                c: Container = Depends(get_container)):
     data = await read_validated_upload(file, c)
-    doc = audit_upload(c, file.filename or "upload", data, actor_name(x_reviewer, "uploader"))
+    doc = audit_upload(c, file.filename or "upload", data, user["name"])
     return invoice_detail(doc, c.repo)
 
 

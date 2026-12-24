@@ -70,10 +70,13 @@ def test_unknown_action_rejected_by_schema(client):
     assert review(client, inv["id"], "delete").status_code == 422
 
 
-def test_reviewer_defaults_to_header_then_literal(client):
+def test_reviewer_is_the_session_user_and_client_sent_names_are_ignored(client):
+    # Before accounts existed the name came from the X-Reviewer header / body. Now only the session counts.
     inv = upload(client, bad_invoice()).json()
-    r = client.post(f"/api/invoices/{inv['id']}/review", json={"action": "approve"}, headers={"X-Reviewer": "sam"})
-    assert r.json()["events"][-1]["actor"] == "sam"
+    r = client.post(f"/api/invoices/{inv['id']}/review", json={"action": "approve", "reviewer": "mallory"},
+                    headers={"X-Reviewer": "sam"})
+    assert r.status_code == 200
+    assert r.json()["events"][-1]["actor"] == "priya"
 
 
 # ------------------------------------------------------------------ audit trail
@@ -105,7 +108,7 @@ def test_history_endpoint_shows_review_actions(client):
     inv = upload(client, bad_invoice()).json()
     review(client, inv["id"], "approve", "ok", reviewer="priya")
     actions = [(e["action"], e["actor"]) for e in client.get("/api/history").json()["items"]]
-    assert ("approved", "priya") in actions and ("audited", "uploader") in actions
+    assert ("approved", "priya") in actions and ("audited", "priya") in actions
     only = client.get("/api/history?action=approved").json()
     assert only["total"] == 1
 

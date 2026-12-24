@@ -10,6 +10,8 @@ langchain==1.3.9
 langchain-core==1.4.7
 langchain-groq==1.1.2
 python-dotenv==1.2.2
+argon2-cffi==25.1.0       # password hashing (Argon2id)
+PyJWT==2.15.1             # signed session tokens
 Pillow==12.1.0
 PyMuPDF==1.27.2.3
 pytesseract==0.3.13

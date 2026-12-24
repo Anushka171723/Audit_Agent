@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from .auth import AuthService
 from .config import Settings, load_settings
 from .db import connect
 from .extraction.llm import Extractor, make_groq_extractor
@@ -22,6 +23,7 @@ class Container:
     review: ReviewService
     batches: BatchService
     chat: ChatService
+    auth: AuthService
 
 
 def build_container(settings: Settings | None = None, db=None, extractor: Optional[Extractor] = None,
@@ -32,4 +34,4 @@ def build_container(settings: Settings | None = None, db=None, extractor: Option
         extractor = make_groq_extractor(settings.groq_api_key, settings.groq_model)
     audit = AuditService(repo, settings, extractor=extractor, ocr=ocr)
     return Container(settings=settings, repo=repo, audit=audit, review=ReviewService(repo, audit.deps),
-                     batches=BatchService(repo, audit), chat=ChatService(repo, settings))
+                     batches=BatchService(repo, audit), chat=ChatService(repo, settings), auth=AuthService(repo, settings))

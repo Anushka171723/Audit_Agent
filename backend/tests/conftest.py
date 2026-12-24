@@ -45,6 +45,29 @@ def container(settings, db):
     return c
 
 
+TEST_USER = {"name": "priya", "email": "priya@example.test", "password": "correct horse battery"}
+
+
+def make_logged_in_client(app, user=TEST_USER) -> TestClient:
+    """A client holding a real session cookie (registered through the API, like a browser would)."""
+    c = TestClient(app)
+    r = c.post("/api/auth/register", json=user)
+    assert r.status_code == 201, r.text
+    return c
+
+
 @pytest.fixture()
-def client(container):
-    return TestClient(create_app(container))
+def app(container):
+    return create_app(container)
+
+
+@pytest.fixture()
+def anon_client(app):
+    """No session: every protected route must answer 401."""
+    return TestClient(app)
+
+
+@pytest.fixture()
+def client(app):
+    """Logged in as TEST_USER ("priya"); the audit trail records this name for everything it does."""
+    return make_logged_in_client(app)

@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 INVOICES = "invoices"
 EVENTS = "audit_events"
+USERS = "users"
 BATCHES = "batches"
 
 _HASHED_FIELDS = ("event_id", "invoice_id", "timestamp", "actor", "action",
@@ -68,6 +69,8 @@ class Repository:
         self.invoices = db[INVOICES]
         self.events = db[EVENTS]
         self.batches = db[BATCHES]
+        self.users = db[USERS]
+        self.users.create_index("email", unique=True)
 
     # ------------------------------------------------------------ invoices
     def insert_invoice(self, doc: dict) -> dict:
@@ -172,6 +175,23 @@ class Repository:
 
     def all_vendor_keys(self) -> list[str]:
         return sorted(k for k in self.invoices.distinct("vendor_key") if k)
+
+    # ------------------------------------------------------------ users
+    def insert_user(self, doc: dict) -> dict:
+        doc = dict(doc)
+        doc.setdefault("_id", uuid.uuid4().hex)
+        doc.setdefault("created_at", datetime.now(timezone.utc))
+        self.users.insert_one(doc)  # DuplicateKeyError on a second account with the same email
+        return doc
+
+    def get_user_by_email(self, email: str) -> dict | None:
+        return self.users.find_one({"email": email})
+
+    def get_user(self, user_id: str) -> dict | None:
+        return self.users.find_one({"_id": user_id})
+
+    def bump_session_version(self, user_id: str) -> None:
+        self.users.update_one({"_id": user_id}, {"$inc": {"session_version": 1}})
 
     # ------------------------------------------------------------ events
     def add_event(self, *, invoice_id: str, actor: str, action: str, previous_status: str | None,

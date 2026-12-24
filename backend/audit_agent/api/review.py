@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..container import Container
 from ..workflow.review_state import TransitionError
-from .deps import get_container
-from .invoices import actor_name
+from .deps import get_container, require_user
 from .views import invoice_detail, invoice_summary
 
 router = APIRouter(prefix="/api")
@@ -17,13 +16,11 @@ router = APIRouter(prefix="/api")
 class ReviewRequest(BaseModel):
     action: Literal["approve", "reject", "request_correction"]
     note: str = Field("", max_length=2000)
-    reviewer: Optional[str] = Field(None, max_length=80)
 
 
 class CorrectionRequest(BaseModel):
     updates: dict
     note: str = Field("", max_length=2000)
-    reviewer: Optional[str] = Field(None, max_length=80)
 
 
 def _run(c: Container, invoice_id: str, action: str, reviewer: str, note: str, updates: dict | None = None):
@@ -46,12 +43,12 @@ def review_queue(skip: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200
 
 
 @router.post("/invoices/{invoice_id}/review")
-def review_invoice(invoice_id: str, body: ReviewRequest, x_reviewer: Optional[str] = Header(None),
+def review_invoice(invoice_id: str, body: ReviewRequest, user: dict = Depends(require_user),
                    c: Container = Depends(get_container)):
-    return _run(c, invoice_id, body.action, body.reviewer or actor_name(x_reviewer), body.note)
+    return _run(c, invoice_id, body.action, user["name"], body.note)
 
 
 @router.post("/invoices/{invoice_id}/corrections")
-def correct_invoice(invoice_id: str, body: CorrectionRequest, x_reviewer: Optional[str] = Header(None),
+def correct_invoice(invoice_id: str, body: CorrectionRequest, user: dict = Depends(require_user),
                     c: Container = Depends(get_container)):
-    return _run(c, invoice_id, "correct", body.reviewer or actor_name(x_reviewer), body.note, body.updates)
+    return _run(c, invoice_id, "correct", user["name"], body.note, body.updates)

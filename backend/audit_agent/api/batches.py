@@ -3,7 +3,7 @@ from __future__ import annotations
 import threading
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 
 from ..container import Container
 from ..repository import serialize
@@ -11,7 +11,8 @@ from ..samples import sample_invoices
 from ..services.audit_service import save_upload
 from ..services.report_service import exceptions_csv
 from .deps import get_container
-from .invoices import actor_name, read_validated_upload
+from .deps import require_user
+from .invoices import read_validated_upload
 from .views import invoice_summary
 
 router = APIRouter(prefix="/api")
@@ -28,12 +29,12 @@ def _batch_view(c: Container, batch: dict, with_invoices: bool = True) -> dict:
 
 @router.post("/batches")
 async def create_batch(files: list[UploadFile] = File(...), name: Optional[str] = None,
-                       x_reviewer: Optional[str] = Header(None), c: Container = Depends(get_container)):
+                       user: dict = Depends(require_user), c: Container = Depends(get_container)):
     if not files:
         raise HTTPException(400, "No files uploaded.")
     if len(files) > MAX_BATCH_FILES:
         raise HTTPException(413, f"A batch can hold at most {MAX_BATCH_FILES} files.")
-    actor = actor_name(x_reviewer, "uploader")
+    actor = user["name"]
 
     jobs, rejected = [], []
     for f in files:

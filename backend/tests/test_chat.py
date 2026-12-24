@@ -56,7 +56,8 @@ def test_llm_used_is_only_true_when_the_llm_answered(db, settings, monkeypatch):
     # a stub extractor stands in for Groq so this test never touches the network
     stub = lambda raw, attempt, previous: json.loads(raw)  # noqa: E731
     container = build_container(keyed, db=db, extractor=stub, ocr=json_ocr)
-    c = TestClient(create_app(container))
+    from tests.conftest import make_logged_in_client
+    c = make_logged_in_client(create_app(container))
     inv = upload(c, clean_invoice(invoice_no="L-1")).json()
 
     assert c.post("/api/chat", json={"question": "show all invoices"}).json()["llm_used"] is False
