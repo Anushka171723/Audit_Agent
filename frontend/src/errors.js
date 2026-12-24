@@ -29,6 +29,7 @@ export function friendlyError(error, what = 'complete that') {
     return `That file is too large. The limit is ${mb ? mb[1] : MAX_MB} MB per file.`
   }
   if (status === 400 && /empty/i.test(text)) return 'That file is empty. Choose a different file.'
+  if (status === 503 && /unavailable on this deployment/i.test(text)) return text  // hosted: already says what to upload instead
   if (status === 503) return "The text-reading (OCR) engine isn't available on the server. Install Tesseract, then restart the backend."
   if (status === 422 && /doesn't look like an invoice/i.test(text)) return text
   if (status === 422) return "We couldn't read that file. Try a clearer scan, or a different format."

@@ -29,7 +29,9 @@ def _set_cookie(c: Container, response: Response, user: dict) -> None:
 
 @router.get("/health")
 def health(c: Container = Depends(get_container)):
-    return {"status": "ok", "demo_mode": c.settings.demo_mode, "llm_enabled": c.settings.llm_enabled}
+    from ..extraction.ocr import ocr_available
+    return {"status": "ok", "demo_mode": c.settings.demo_mode, "llm_enabled": c.settings.llm_enabled,
+            "ocr_available": ocr_available()}
 
 
 @router.post("/auth/register", status_code=201)

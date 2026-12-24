@@ -35,6 +35,8 @@ class Settings:
     jwt_secret: str = ""
     session_hours: int = 12
     cookie_secure: bool = False  # set COOKIE_SECURE=true when served over HTTPS
+    # Built React app to serve from this same process (production). None = API only (local dev uses Vite).
+    frontend_dist: Path | None = None
 
     @property
     def demo_mode(self) -> bool:
@@ -52,6 +54,46 @@ def _env(name: str, default: str = "") -> str:
     return (os.getenv(name) or "").strip() or default
 
 
+class ConfigError(RuntimeError):
+    """A required production setting is missing. The message names the settings, never their values."""
+
+
+# Settings a production deployment must provide itself. GROQ_API_KEY is on the list so the deployed app
+# reads invoices with the LLM; COOKIE_SECURE must be stated explicitly rather than left to a default.
+PRODUCTION_REQUIRED = ("MONGODB_URI", "GROQ_API_KEY", "JWT_SECRET", "COOKIE_SECURE")
+MIN_JWT_SECRET_LENGTH = 32
+
+
+def is_production(environ=None) -> bool:
+    """True on Render (which sets RENDER) or when APP_ENV=production."""
+    environ = os.environ if environ is None else environ
+    return (environ.get("APP_ENV") or "").strip().lower() == "production" or bool((environ.get("RENDER") or "").strip())
+
+
+def check_production_env(environ=None) -> None:
+    """Fail fast, in plain words, when a production deployment is missing settings. Names only, never values."""
+    environ = os.environ if environ is None else environ
+    if not is_production(environ):
+        return
+    missing = [n for n in PRODUCTION_REQUIRED if not (environ.get(n) or "").strip()]
+    problems = []
+    if missing:
+        problems.append("missing required environment variable(s): " + ", ".join(missing))
+    secret = (environ.get("JWT_SECRET") or "").strip()
+    if secret and len(secret) < MIN_JWT_SECRET_LENGTH:
+        problems.append(f"JWT_SECRET is too short (use at least {MIN_JWT_SECRET_LENGTH} random characters)")
+    if problems:
+        raise ConfigError("Cannot start in production: " + "; ".join(problems) + ". Set them in the Render dashboard "
+                          "(see DEPLOY.md); nothing was printed from their values.")
+
+
+def _find_frontend_dist() -> Path | None:
+    """FRONTEND_DIST if set, else ../frontend/dist next to the backend, when it holds a built index.html."""
+    configured = _env("FRONTEND_DIST")
+    candidate = Path(configured) if configured else BACKEND_DIR.parent / "frontend" / "dist"
+    return candidate if (candidate / "index.html").is_file() else None
+
+
 def load_settings() -> Settings:
     origins = _env("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
     return Settings(
@@ -66,4 +108,5 @@ def load_settings() -> Settings:
         jwt_secret=_env("JWT_SECRET"),
         session_hours=int(_env("SESSION_HOURS", "12")),
         cookie_secure=_env("COOKIE_SECURE", "false").lower() in {"1", "true", "yes"},
+        frontend_dist=_find_frontend_dist(),
     )

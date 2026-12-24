@@ -8,6 +8,7 @@ from ..container import Container
 from ..repository import serialize
 from ..rules.audit import RULE_CATALOGUE
 from ..extraction.doc_gate import NotAnInvoice
+from ..extraction.ocr import OcrUnavailable
 from ..services.audit_service import save_upload
 from .deps import get_container, require_user
 from .views import invoice_detail, invoice_summary
@@ -43,12 +44,10 @@ def audit_upload(c: Container, filename: str, data: bytes, actor: str, batch_id:
         return c.audit.audit_file(path, filename, actor=actor, batch_id=batch_id)
     except NotAnInvoice as error:
         raise HTTPException(422, str(error)) from error
+    except OcrUnavailable as error:  # e.g. a scanned PDF with no text layer, on a host without Tesseract
+        raise HTTPException(503, str(error)) from error
     except RuntimeError as error:  # e.g. PDF support missing
         raise HTTPException(422, str(error)) from error
-    except Exception as error:
-        if type(error).__name__ == "TesseractNotFoundError":
-            raise HTTPException(503, "OCR engine unavailable: install Tesseract and make sure it is on PATH.") from error
-        raise
 
 
 @router.post("/invoices/audit")

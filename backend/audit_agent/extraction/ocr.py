@@ -1,7 +1,37 @@
 import platform
+from functools import lru_cache
 from pathlib import Path
 import pytesseract
 from PIL import Image
+
+OCR_UNAVAILABLE_MESSAGE = (
+    "OCR is unavailable on this deployment, so photos and scanned files cannot be read. "
+    "Upload a PDF that contains selectable text instead."
+)
+
+
+class OcrUnavailable(RuntimeError):
+    """The Tesseract program is not installed here. Text PDFs still work (they need no OCR)."""
+
+    def __init__(self, message: str = OCR_UNAVAILABLE_MESSAGE):
+        super().__init__(message)
+
+
+@lru_cache(maxsize=1)
+def ocr_available() -> bool:
+    """Is the Tesseract program installed and runnable? Checked once per process."""
+    try:
+        pytesseract.get_tesseract_version()
+        return True
+    except Exception:  # noqa: BLE001 - not installed, not executable, or broken: all mean "cannot OCR"
+        return False
+
+
+def _ocr(image) -> str:
+    try:
+        return pytesseract.image_to_string(image)
+    except pytesseract.TesseractNotFoundError as error:
+        raise OcrUnavailable() from error
 
 
 # Set Tesseract path only on Windows — on Linux (Streamlit Cloud) it's in PATH
@@ -40,7 +70,7 @@ def _extract_text_from_pdf(path: Path) -> str:
                 [pixmap.width, pixmap.height],
                 pixmap.samples,
             )
-            text = pytesseract.image_to_string(image).strip()
+            text = _ocr(image).strip()
             if text:
                 ocr_text.append(text)
 
@@ -57,7 +87,7 @@ def extract_text_from_image(image_path: str) -> str:
         return _extract_text_from_pdf(path)
 
     image = Image.open(path)
-    text = pytesseract.image_to_string(image)
+    text = _ocr(image)
 
     return text.strip()
 
