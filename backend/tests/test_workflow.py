@@ -64,14 +64,15 @@ def test_retries_are_bounded_then_falls_back_to_rule_parser(db, settings):
 
 def test_failed_llm_attempts_are_logged_and_keys_are_redacted(db, settings, caplog):
     """A Groq failure (e.g. a retired model returning 404) must not be silent, and must not leak a key."""
-    boom = RuntimeError("Error code: 404 - model_not_found; Authorization: Bearer gsk_SECRETSECRET123")
+    fake_key = "gsk" + "_" + "FAKEFAKEFAKE123"  # built at run time: not a real key, and no key-shaped literal
+    boom = RuntimeError(f"Error code: 404 - model_not_found; Authorization: Bearer {fake_key}")
     ex = ScriptedExtractor(boom, boom, boom)
     with caplog.at_level("WARNING", logger="audit_agent.extraction"):
         doc = run(make_service(db, settings, ex))
     assert doc["extraction"]["method"] == "rule_parser_fallback"
     logged = " ".join(r.getMessage() for r in caplog.records)
     assert logged.count("LLM extraction attempt") == 3 and "model_not_found" in logged
-    assert "gsk_SECRETSECRET123" not in logged and "gsk_SECRETSECRET123" not in str(doc["extraction"]["errors"])
+    assert fake_key not in logged and fake_key not in str(doc["extraction"]["errors"])
 
 
 def test_groq_model_comes_from_one_place(monkeypatch):

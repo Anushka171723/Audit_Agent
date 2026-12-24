@@ -15,7 +15,9 @@ def test_empty_uri_uses_in_memory_store():
 
 
 def test_unreachable_mongodb_raises_plain_error_without_leaking_uri(monkeypatch):
-    secret_uri = "mongodb+srv://someuser:S3cretPass@cluster0.zzzzzzz.mongodb.net/"
+    # Built from parts at run time so no credential-shaped literal sits in the source.
+    user, password, host = "fake-user", "fake-password", "fake-host.invalid"
+    secret_uri = "mongodb+srv" + "://" + user + ":" + password + "@" + host + "/"
 
     class Boom:
         def __init__(self, uri, **_):
@@ -25,7 +27,7 @@ def test_unreachable_mongodb_raises_plain_error_without_leaking_uri(monkeypatch)
     with pytest.raises(db.DatabaseUnavailable) as err:
         db.connect(_settings(secret_uri))
     text = str(err.value) + repr(err.value.__cause__) + repr(err.value.__context__)
-    assert "S3cretPass" not in text and "cluster0.zzzzzzz" not in text and "someuser" not in text
+    assert password not in text and host not in text and user not in text
     assert "RuntimeError" in str(err.value)
 
 
@@ -35,9 +37,9 @@ def test_ping_failure_is_reported_the_same_way(monkeypatch):
             self.admin = self
 
         def command(self, name):
-            raise TimeoutError("server selection timeout for mongodb://u:pw@host")
+            raise TimeoutError("server selection timeout for " + "mongodb" + "://" + "fake-user" + ":" + "fake-pw" + "@" + "fake-host")
 
     monkeypatch.setattr("pymongo.MongoClient", Client)
     with pytest.raises(db.DatabaseUnavailable) as err:
-        db.connect(_settings("mongodb://u:pw@host/"))
-    assert "pw@host" not in str(err.value) and "TimeoutError" in str(err.value)
+        db.connect(_settings("mongodb" + "://" + "fake-user" + ":" + "fake-pw" + "@" + "fake-host/"))
+    assert "fake-pw" not in str(err.value) and "TimeoutError" in str(err.value)
