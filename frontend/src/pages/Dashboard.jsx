@@ -5,7 +5,7 @@ import { ago, label, money, num } from '../format'
 import Icon from '../components/Icon'
 import { Donut } from '../components/charts'
 import EmptyActions from '../components/EmptyActions'
-import { Card, Empty, ErrorBox, PageHeader, StatCard, Spinner } from '../components/ui'
+import { Card, Empty, ErrorBox, StatCard, Spinner } from '../components/ui'
 
 /** Every invoice, page by page (the API caps a page at 200). Only needed for the amount total. */
 async function loadAll() {
@@ -63,7 +63,7 @@ function Hero() {
   return (
     <section className="hero relative overflow-hidden rounded-3xl px-6 py-10 shadow-lift md:px-12 md:py-14">
       <p className="text-sm font-semibold uppercase tracking-widest text-[#FFB3CF]">Invoice audit</p>
-      <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight tracking-tight md:text-5xl">Check every invoice. Keep people in charge.</h2>
+      <h1 className="mt-3 max-w-2xl text-3xl font-bold leading-tight tracking-tight md:text-5xl">Check every invoice. Keep people in charge.</h1>
       <p className="hero-muted mt-4 max-w-xl text-base md:text-lg">Upload an invoice and see in seconds what looks wrong and why.</p>
       <ul className="mt-6 flex flex-wrap gap-2.5">
         {TRUST.map((t) => (
@@ -112,7 +112,6 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="Where your invoices stand right now." />
 
       {all.error ? <ErrorBox message={all.error} /> : !c ? <Spinner /> : (
         <div className="space-y-10">

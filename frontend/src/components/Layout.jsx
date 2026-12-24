@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api, getReviewer, setReviewer } from '../api'
 import Icon, { LogoMark } from './Icon'
 import { useTheme } from '../theme'
@@ -75,6 +75,57 @@ function Avatar({ name, className = '' }) {
   )
 }
 
+const BOTTOM = ['/', '/upload', '/inbox', '/vendors']
+const MORE = ['/history', '/reports', '/chat']
+
+/** Mobile bottom navigation: four main destinations and a "More" sheet for the rest, so no item is ever cut off. */
+function MobileNav({ queue }) {
+  const [more, setMore] = useState(false)
+  const { pathname } = useLocation()
+  const sheet = useRef(null)
+  useEffect(() => {
+    if (!more) return undefined
+    const onKey = (e) => e.key === 'Escape' && setMore(false)
+    const onDown = (e) => { if (!sheet.current?.contains(e.target) && !e.target.closest('[data-more-button]')) setMore(false) }
+    document.addEventListener('keydown', onKey); document.addEventListener('pointerdown', onDown)
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown) }
+  }, [more])
+  const item = 'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition-colors'
+  const moreActive = MORE.some((p) => pathname.startsWith(p))
+  return (
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden">
+      {more && (
+        <div ref={sheet} id="more-sheet" role="menu" className="absolute bottom-full right-2 mb-2 w-56 overflow-hidden rounded-2xl bg-card p-1.5 shadow-lift ring-1 ring-line">
+          {NAV.filter((n) => MORE.includes(n.to)).map(({ to, text, icon }) => (
+            <NavLink key={to} to={to} role="menuitem" onClick={() => setMore(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium ${isActive ? 'bg-accent-soft text-accent-text' : 'text-heading hover:bg-subtle'}`}>
+              <Icon name={icon} className="h-5 w-5" />{text}
+            </NavLink>
+          ))}
+        </div>
+      )}
+      <div className="flex">
+        {NAV.filter((n) => BOTTOM.includes(n.to)).map(({ to, short, icon }) => (
+          <NavLink key={to} to={to} end={to === '/'} onClick={() => setMore(false)} className={({ isActive }) => `${item} ${isActive ? 'text-sidebar-accent' : 'text-sidebar-text'}`}>
+            {({ isActive }) => (
+              <>
+                {isActive && <span className="absolute inset-x-5 top-0 h-0.5 rounded-b bg-sidebar-accent" />}
+                <span className="relative"><Icon name={icon} className="h-6 w-6" />
+                  {to === '/inbox' && queue > 0 && <span className="num absolute -right-3 -top-1.5 min-w-[1.1rem] rounded-full bg-sidebar-accent px-1 text-center text-[10px] font-bold leading-4 text-[#16131A]" aria-label={`${queue} waiting`}>{queue}</span>}
+                </span>
+                {short}
+              </>
+            )}
+          </NavLink>
+        ))}
+        <button type="button" data-more-button aria-expanded={more} aria-haspopup="menu" aria-controls="more-sheet" onClick={() => setMore(!more)} className={`${item} ${moreActive || more ? 'text-sidebar-accent' : 'text-sidebar-text'}`}>
+          {moreActive && <span className="absolute inset-x-5 top-0 h-0.5 rounded-b bg-sidebar-accent" />}
+          <Icon name="menu" className="h-6 w-6" />More
+        </button>
+      </div>
+    </nav>
+  )
+}
+
 export default function Layout() {
   const [health, setHealth] = useState(null)
   const [queue, setQueue] = useState(null)
@@ -105,14 +156,16 @@ export default function Layout() {
       {/* desktop sidebar: the outer column is navy for the full page height, the inner part stays in view while the page scrolls */}
       <div className={`hidden shrink-0 bg-sidebar transition-[width] duration-200 md:block ${collapsed ? 'w-[72px]' : 'w-64'}`}>
         <aside className="sticky top-0 flex h-screen flex-col border-r border-white/5" aria-label="Sidebar">
-          <div className={`flex items-center gap-3 py-5 [@media(max-height:700px)]:py-3 ${collapsed ? 'justify-center px-0' : 'px-5'}`}>
-            <LogoMark />
-            {!collapsed && (
-              <div className="min-w-0 leading-tight">
-                <div className="text-sm font-semibold text-white">Invoice Audit</div>
-                <div className="truncate text-xs text-sidebar-text/70">Rules check. People decide.</div>
-              </div>
-            )}
+          <div className={`py-5 [@media(max-height:700px)]:py-3 ${collapsed ? 'flex justify-center px-0' : 'px-3'}`}>
+            <Link to="/" aria-label="Go to dashboard" title="Go to dashboard" className={`flex cursor-pointer items-center gap-3 rounded-xl transition-colors hover:bg-white/5 ${collapsed ? 'p-1' : 'px-2 py-1.5'}`}>
+              <LogoMark />
+              {!collapsed && (
+                <div className="min-w-0 leading-tight">
+                  <div className="text-sm font-semibold text-white">Invoice Audit</div>
+                  <div className="truncate text-xs text-sidebar-text/70">Rules check. People decide.</div>
+                </div>
+              )}
+            </Link>
           </div>
 
           <nav className="no-scrollbar flex-1 overflow-y-auto px-3" aria-label="Main">
@@ -190,27 +243,21 @@ export default function Layout() {
       {/* mobile header */}
       <header className="bg-sidebar md:hidden">
         <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2"><LogoMark className="h-7 w-7" /><span className="text-sm font-semibold text-white">Invoice Audit</span></div>
+          <Link to="/" aria-label="Go to dashboard" title="Go to dashboard" className="-m-1 flex cursor-pointer items-center gap-2 rounded-lg p-1 hover:bg-white/5"><LogoMark className="h-7 w-7" /><span className="text-sm font-semibold text-white">Invoice Audit</span></Link>
           <div className="flex items-center gap-2">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <StatusPill health={health} side="below" />
           </div>
         </div>
-        <nav className="no-scrollbar flex gap-1 overflow-x-auto px-2 pb-2" aria-label="Main">
-          {NAV.map(({ to, short, icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} aria-label={short} className={({ isActive }) => `flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${isActive ? 'bg-sidebar-active text-white' : 'text-sidebar-text'}`}>
-              <Icon name={icon} className="h-4 w-4" />{short}
-              {to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-1.5 text-[10px] font-semibold text-[#16131A]">{queue}</span>}
-            </NavLink>
-          ))}
-        </nav>
       </header>
+
+      <MobileNav queue={queue} />
 
       <div className="min-w-0 flex-1">
         {health?.offline && (
           <div role="alert" className="bg-bad-text px-4 py-2 text-center text-sm text-white">Can't reach the server. Start the backend, then refresh.</div>
         )}
-        <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 focus:outline-none md:px-10 md:py-12"><Outlet /></main>
+        <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 pb-28 pt-8 focus:outline-none md:px-10 md:py-12"><Outlet /></main>
       </div>
     </div>
   )

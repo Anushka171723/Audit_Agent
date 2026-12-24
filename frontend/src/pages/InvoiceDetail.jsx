@@ -155,15 +155,18 @@ export default function InvoiceDetail() {
   return (
     <>
       <div className="mb-1 text-sm"><Link to="/inbox" className="text-accent-text hover:underline">← Review queue</Link></div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-heading">
-            {i.invoice_no || <span className="text-muted">No invoice number</span>}
-            <StatusBadge status={i.audit_status} /> <ReviewBadge status={i.review_status} /> {i.is_sample && <SampleTag />}
-          </h1>
-          <p className="mt-1 text-sm text-muted">{i.vendor || 'Unknown vendor'} · {i.source_filename}{i.corrections_count > 0 && ` · corrected ${i.corrections_count}×`}</p>
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-all text-2xl font-semibold text-heading">{i.invoice_no || <span className="text-muted">No invoice number</span>}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={i.audit_status} /> <ReviewBadge status={i.review_status} /> {i.is_sample && <SampleTag />}</div>
+          <p className="mt-2 flex min-w-0 items-center gap-1.5 text-sm text-muted">
+            <span className="max-w-[55%] shrink-0 truncate" title={i.vendor || ''}>{i.vendor || 'Unknown vendor'}</span>
+            <span aria-hidden="true">·</span>
+            <span className="min-w-0 truncate" title={i.source_filename}>{i.source_filename}</span>
+            {i.corrections_count > 0 && <span className="shrink-0">· corrected {i.corrections_count}×</span>}
+          </p>
         </div>
-        <div className="text-right"><div className="num text-2xl font-semibold text-heading">{money(i.total)}</div><RiskScore score={i.risk_score} /></div>
+        <div className="flex items-center justify-between gap-4 sm:block sm:text-right"><div className="num text-2xl font-semibold text-heading">{money(i.total)}</div><RiskScore score={i.risk_score} /></div>
       </div>
 
       <Card className="mb-6">
@@ -184,7 +187,7 @@ export default function InvoiceDetail() {
       </Card>
 
       <div className="grid gap-8 lg:grid-cols-5">
-        <div className="space-y-8 lg:col-span-3">
+        <div className="min-w-0 space-y-8 lg:col-span-3">
           <Card title={`Findings (${i.issue_count})`}>
             {i.issues.length === 0 ? <p className="text-sm text-ok-text">No rule fired. Every deterministic check passed.</p> : (
               <ul className="space-y-3">
@@ -208,20 +211,18 @@ export default function InvoiceDetail() {
           </Card>
 
           <Card title="Extracted fields" action={<span className="text-xs text-muted">Read by: {METHOD[i.extraction?.method] || label(i.extraction?.method)}{i.extraction?.attempts > 1 && ` (${i.extraction.attempts} tries)`}</span>}>
-            <table className="min-w-full">
-              <tbody className="divide-y divide-line">
-                {FIELDS.map(([k, text, numeric]) => {
-                  const g = evidence[k]?.grounding
-                  return (
-                    <tr key={k} className="hover:bg-subtle">
-                      <Td className="w-28 text-muted sm:w-40">{text}</Td>
-                      <Td className={`${numeric ? 'num' : ''} font-medium text-heading`}>{numeric ? money(i[k]) : i[k] || <span className="font-normal text-muted">empty</span>}</Td>
-                      <Td className="text-right">{g && GROUNDING[g] && <span title={GROUNDING[g][2]} className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ${GROUNDING[g][1]}`}>{GROUNDING[g][0]}</span>}</Td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            <dl className="divide-y divide-line">
+              {FIELDS.map(([k, text, numeric]) => {
+                const g = evidence[k]?.grounding
+                return (
+                  <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
+                    <dt className="col-span-2 text-sm text-muted sm:col-span-1">{text}</dt>
+                    <dd className={`min-w-0 break-words text-sm ${numeric ? 'num' : ''} font-medium text-heading`}>{numeric ? money(i[k]) : i[k] || <span className="font-normal text-muted">empty</span>}</dd>
+                    <dd className="text-right">{g && GROUNDING[g] && <span title={GROUNDING[g][2]} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${GROUNDING[g][1]}`}>{GROUNDING[g][0]}</span>}</dd>
+                  </div>
+                )
+              })}
+            </dl>
             <p className="mt-2 text-xs text-muted" title="A grounding check, not a probability: neither Tesseract nor the LLM provides honest per-field confidence.">Badges show whether each value appears in the scanned text.</p>
             {i.extraction?.errors?.length > 0 && <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">AI read retries ({i.extraction.errors.length})</summary><ul className="mt-1 list-disc pl-5">{i.extraction.errors.map((e) => <li key={e}>{e}</li>)}</ul></details>}
           </Card>
@@ -241,7 +242,7 @@ export default function InvoiceDetail() {
           <AskBox id={i.id} />
         </div>
 
-        <div className="space-y-8 lg:col-span-2">
+        <div className="min-w-0 space-y-8 lg:col-span-2">
           <Timeline events={i.events} chain={i.event_chain} />
         </div>
       </div>
