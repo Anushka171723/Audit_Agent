@@ -13,8 +13,9 @@ export default function EmptyActions({ onLoaded }) {
   const load = async () => {
     setBusy(true)
     try {
-      await api.loadSamples()
-      toast.success('Sample data loaded', '10 fictional invoices were audited. They are labelled Sample.')
+      const res = await api.loadSamples()
+      if (res?.already_loaded) toast.info('Sample data is already loaded', 'Open the review queue to see it.')
+      else toast.success('Sample data loaded', '10 fictional invoices were audited. They are labelled Sample.')
       onLoaded?.()
     } catch (e) { toast.error("Couldn't load the sample data", friendlyError(e, 'load the sample data')) } finally { setBusy(false) }
   }

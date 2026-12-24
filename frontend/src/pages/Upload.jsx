@@ -77,6 +77,7 @@ export default function Upload() {
   const input = useRef(null)
   const [mode, setMode] = useState('single')
   const [files, setFiles] = useState([])
+  const [alreadyLoaded, setAlreadyLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [batch, setBatch] = useState(null)
@@ -116,6 +117,8 @@ export default function Upload() {
     setBusy(true); setError('')
     try {
       const res = await api.loadSamples()
+      setAlreadyLoaded(Boolean(res.already_loaded))
+      if (res.already_loaded) toast.info('Sample data is already loaded', 'Nothing was added. Open the review queue to see it.')
       setBatch(res.batch)
       samples.reload()
     } catch (e) {
@@ -182,6 +185,12 @@ export default function Upload() {
         </Card>
       </div>
 
+      {alreadyLoaded && (
+        <div role="status" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-5 py-4 text-sm">
+          <span className="text-heading"><b>Sample data is already loaded.</b> <span className="text-muted">Nothing was added a second time.</span></span>
+          <Link to="/inbox" className="inline-flex items-center gap-1 font-semibold text-accent-text hover:text-accent-hover">Open the review queue <Icon name="arrow" className="h-4 w-4" /></Link>
+        </div>
+      )}
       {batch && <div className="mt-6"><BatchResult batch={batch} /></div>}
     </>
   )

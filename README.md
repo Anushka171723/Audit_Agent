@@ -117,11 +117,11 @@ pip install pytest httpx          # or: pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**212 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
+**214 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
 
 The first 57 tests were written against the original code *before* any refactoring and still pass. One of them (`test_well_formed_gstin_is_accepted`) listed the placeholder `29ABCDE1234F1Z5` as valid; it is well-formed but fails the checksum, so the test was updated when checksum validation was added.
 
-There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 212.
+There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 214.
 
 ## Evaluation
 
@@ -192,7 +192,7 @@ backend/audit_agent/
   evaluation/     fixed evaluation set and runner
   repository.py   the only module that touches MongoDB (hash-chained events)
   legacy/         original chat and database helpers, kept for the chat feature
-backend/tests/    212 tests
+backend/tests/    214 tests
 frontend/         React + Vite + Tailwind UI
 docs/screenshots/ screenshots used above (light and dark)
 ```
