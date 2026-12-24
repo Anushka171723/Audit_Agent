@@ -8,6 +8,7 @@ from typing import Optional
 from ..config import Settings
 from ..extraction.llm import Extractor
 from ..repository import Repository
+from ..rules.audit import fired_rules
 from ..workflow.graph import build_audit_graph
 from ..workflow.nodes import EXTRACTED_FIELDS, AuditState, Deps, result_fields
 
@@ -88,7 +89,7 @@ class AuditService:
             invoice_id=doc["_id"], actor=actor, action="audited", previous_status=None,
             new_status=doc["review_status"], note="",
             details={"audit_status": doc["audit_status"], "risk_score": doc["risk_score"],
-                     "rules_fired": sorted({i.get("rule", "") for i in doc["issues"]}),
+                     "rules_fired": fired_rules(doc["issues"]),
                      "extraction_method": state.get("extraction_method"),
                      "duplicate_of": (doc.get("duplicate_of") or {}).get("invoice_id")},
         )

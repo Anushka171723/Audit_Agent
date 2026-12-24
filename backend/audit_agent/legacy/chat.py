@@ -15,6 +15,7 @@ from pathlib import Path
 from langchain_core.prompts import ChatPromptTemplate
 from langchain.tools import tool
 
+from audit_agent.extraction.currency import SYMBOLS, currency_of, is_foreign
 from audit_agent.rules.audit import audit_invoice, create_audit_summary
 from audit_agent.legacy.database import (
     get_all_invoices,
@@ -64,8 +65,15 @@ def _display_status(status: object) -> str:
             "waiting": "⏳ Waiting"}.get(s, s.title())
 
 
-def _fmt(value: object) -> str:
-    """Format a number as Indian Rupees."""
+def _fmt(value: object, currency: str = "INR") -> str:
+    """Format a number in the invoice's currency: Indian grouping and whole rupees for INR, two decimals
+    and the right symbol for any other currency."""
+    if currency != "INR":
+        try:
+            n = float(value)
+        except (TypeError, ValueError):
+            n = 0.0
+        return ("−" if n < 0 else "") + f"{SYMBOLS.get(currency, currency + ' ')}{abs(n):,.2f}"
     try:
         n = float(value)
     except (TypeError, ValueError):
@@ -89,6 +97,22 @@ def _fmt(value: object) -> str:
 # Formatting helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _money(inv: dict, field: str) -> str:
+    return _fmt(inv.get(field, 0), currency_of(inv))
+
+
+def _foreign_note(invoices: list[dict]) -> str:
+    """One line naming money in other currencies that was left out of rupee totals ('' when there is none)."""
+    other: dict[str, float] = defaultdict(float)
+    for inv in invoices:
+        if is_foreign(inv):
+            other[currency_of(inv)] += float(inv.get("total") or 0)
+    if not other:
+        return ""
+    parts = ", ".join(f"{_fmt(t, c)} ({c})" for c, t in sorted(other.items()))
+    return f"\n\n*Not added to the rupee figures: {parts}. Different currencies are never summed.*"
+
+
 def _table(invoices: list[dict], title: str = "") -> str:
     """Return a compact markdown table for a list of invoices."""
     if not invoices:
@@ -104,7 +128,7 @@ def _table(invoices: list[dict], title: str = "") -> str:
             f"| {inv.get('invoice_no','—')} "
             f"| {inv.get('vendor','—')} "
             f"| {inv.get('customer_name','—')} "
-            f"| {_fmt(inv.get('total',0))} "
+            f"| {_money(inv, 'total')} "
             f"| {_display_status(inv.get('audit_status'))} "
             f"| {inv.get('date','—')} |"
         )
@@ -126,9 +150,9 @@ def _detail(inv: dict) -> str:
         f"**Category:** {inv.get('category','—')}\n"
         f"**Classification:** {inv.get('classification','—')}\n"
         f"**Payment:** {inv.get('payment_method','—')}\n"
-        f"**Subtotal:** {_fmt(inv.get('amount',0))}\n"
-        f"**Tax / GST:** {_fmt(inv.get('tax',0))}\n"
-        f"**Grand Total:** {_fmt(inv.get('total',0))}\n"
+        f"**Subtotal:** {_money(inv, 'amount')}\n"
+        f"**Tax / GST:** {_money(inv, 'tax')}\n"
+        f"**Grand Total:** {_money(inv, 'total')}\n"
         f"**Audit Status:** {_display_status(inv.get('audit_status'))}\n"
         f"**Risk Score:** {inv.get('risk_score',100)}/100\n"
         f"**Issues:**\n{issue_lines}"
@@ -206,8 +230,10 @@ def _build_mongo_query(question: str) -> dict:
     below = re.search(r"below\s+[₹rs\.]*\s*([0-9][0-9,]*)", q)
     if above:
         query["total"] = {"$gt": float(above.group(1).replace(",", ""))}
+        query["currency"] = {"$nin": ["USD", "EUR", "GBP"]}  # the amount in the question is rupees
     elif below:
         query["total"] = {"$lt": float(below.group(1).replace(",", ""))}
+        query["currency"] = {"$nin": ["USD", "EUR", "GBP"]}
 
     # Date / month
     today_str = datetime.today().strftime("%Y-%m-%d")
@@ -339,12 +365,18 @@ def _run_analytics(question: str) -> str:
     if not invoices:
         return "No invoices are stored yet — nothing to analyse."
 
+    all_invoices = invoices
+    note = _foreign_note(all_invoices)
+    invoices = [i for i in all_invoices if not is_foreign(i)]  # rupee money is only ever summed with rupee money
+    if not invoices:
+        return ("Every stored invoice is in a foreign currency, so there is no rupee total to show."
+                + note)
     totals = [float(inv.get("total") or 0) for inv in invoices]
     count  = len(invoices)
 
     # Count by status
     by_status: dict[str, int] = defaultdict(int)
-    for inv in invoices:
+    for inv in all_invoices:
         by_status[str(inv.get("audit_status") or "unknown").lower()] += 1
 
     # Revenue by vendor
@@ -362,16 +394,16 @@ def _run_analytics(question: str) -> str:
 
     if any(p in q for p in ["highest", "maximum", "max invoice", "largest"]):
         inv = max(invoices, key=lambda x: float(x.get("total") or 0))
-        return f"**Highest invoice:** {_detail(inv)}"
+        return f"**Highest invoice:** {_detail(inv)}" + note
 
     if any(p in q for p in ["lowest", "minimum", "min invoice", "smallest"]):
         inv = min((i for i in invoices if float(i.get("total") or 0) > 0),
                   key=lambda x: float(x.get("total") or 0), default=invoices[-1])
-        return f"**Lowest invoice:** {_detail(inv)}"
+        return f"**Lowest invoice:** {_detail(inv)}" + note
 
     if "average" in q or "mean" in q:
         avg = sum(totals) / count if count else 0
-        return f"**Average invoice amount:** {_fmt(avg)} across {count} invoices."
+        return f"**Average invoice amount:** {_fmt(avg)} across {count} invoices." + note
 
     if any(p in q for p in ("per vendor", "by vendor", "each vendor", "every vendor")):
         counts: dict[str, int] = defaultdict(int)
@@ -380,22 +412,22 @@ def _run_analytics(question: str) -> str:
         rows = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
         lines = ["**Invoices per vendor:**", "| Vendor | Invoices | Total |", "|--------|----------|-------|"]
         lines += [f"| {v} | {n} | {_fmt(by_vendor[v])} |" for v, n in rows]
-        return "\n".join(lines)
+        return "\n".join(lines) + note
 
     if "total revenue" in q or "total amount" in q or "sum" in q:
-        return f"**Total revenue across all invoices:** {_fmt(sum(totals))} ({count} invoices)."
+        return f"**Total revenue across all invoices:** {_fmt(sum(totals))} ({count} invoices)." + note
 
     if "top vendor" in q or "highest vendor" in q or "which vendor" in q:
         rows = sorted(by_vendor.items(), key=lambda x: x[1], reverse=True)[:5]
         lines = ["**Top Vendors by Revenue:**", "| Vendor | Total |", "|--------|-------|"]
         lines += [f"| {v} | {_fmt(t)} |" for v, t in rows]
-        return "\n".join(lines)
+        return "\n".join(lines) + note
 
     if "top customer" in q or "which customer" in q:
         rows = sorted(by_customer.items(), key=lambda x: x[1], reverse=True)[:5]
         lines = ["**Top Customers by Revenue:**", "| Customer | Total |", "|----------|-------|"]
         lines += [f"| {c} | {_fmt(t)} |" for c, t in rows]
-        return "\n".join(lines)
+        return "\n".join(lines) + note
 
     if "monthly" in q or "month" in q:
         by_month: dict[str, float] = defaultdict(float)
@@ -406,13 +438,13 @@ def _run_analytics(question: str) -> str:
         rows = sorted(by_month.items())
         lines = ["**Monthly Revenue:**", "| Month | Total |", "|-------|-------|"]
         lines += [f"| {m} | {_fmt(t)} |" for m, t in rows]
-        return "\n".join(lines)
+        return "\n".join(lines) + note
 
     # Default: full summary
     return (
         f"**Invoice Analytics Summary**\n\n"
         f"| Metric | Value |\n|--------|-------|\n"
-        f"| Total Invoices | {count} |\n"
+        f"| Total Invoices | {len(all_invoices)} |\n"
         f"| Total Revenue | {_fmt(sum(totals))} |\n"
         f"| Average Invoice | {_fmt(sum(totals)/count if count else 0)} |\n"
         f"| Highest Invoice | {_fmt(max(totals) if totals else 0)} |\n"
@@ -422,6 +454,7 @@ def _run_analytics(question: str) -> str:
         f"| Failed | {by_status.get('failed', 0)} |\n"
         f"| Top Vendor | {top_vendor} |\n"
         f"| Top Customer | {top_customer} |"
+        + note
     )
 
 
@@ -456,27 +489,30 @@ def _answer_current_invoice_llm(question: str, invoice_data: dict, audit_report:
 def _answer_current_invoice_rules(question: str, invoice_data: dict, audit_result: dict, audit_report: str) -> str:
     q = question.lower()
     issues = audit_result.get("issues", [])
+    notes = [i for i in issues if i.get("severity") == "info"]   # information, not findings
+    issues = [i for i in issues if i.get("severity") != "info"]
     status = audit_result.get("status", "unknown")
+    note_text = ("\n\n" + "\n".join(f"ℹ️ {i.get('message','')}" for i in notes)) if notes else ""
 
     if any(w in q for w in ["safe", "approve", "approval"]):
         if status == "passed":
-            return "✅ Yes. This invoice is safe to approve — no audit issues detected."
+            return "✅ Yes. This invoice is safe to approve — no audit issues detected." + note_text
         issue_lines = "\n".join(f"- [{i.get('severity','?').upper()}] {i.get('message','')}" for i in issues)
         return f"❌ No. The audit found the following issues:\n{issue_lines}"
 
     if any(w in q for w in ["issue", "problem", "warning", "flag", "finding"]):
         if not issues:
-            return "✅ No issues found. The invoice passed all audit checks."
+            return "✅ No issues found. The invoice passed all audit checks." + note_text
         lines = "\n".join(f"- [{i.get('severity','?').upper()}] {i.get('message','')}" for i in issues)
-        return f"**Audit Status:** {_display_status(status)}\n\n**Issues:**\n{lines}"
+        return f"**Audit Status:** {_display_status(status)}\n\n**Issues:**\n{lines}" + note_text
 
     if any(w in q for w in ["total", "tax", "gst", "calculation", "amount", "subtotal"]):
         return (
             f"**Financial Summary:**\n"
-            f"- Subtotal: {_fmt(invoice_data.get('amount'))}\n"
-            f"- Discount: {_fmt(invoice_data.get('discount', 0))}\n"
-            f"- GST / Tax: {_fmt(invoice_data.get('tax'))}\n"
-            f"- Grand Total: {_fmt(invoice_data.get('total'))}"
+            f"- Subtotal: {_money(invoice_data, 'amount')}\n"
+            f"- Discount: {_money(invoice_data, 'discount')}\n"
+            f"- GST / Tax: {_money(invoice_data, 'tax')}\n"
+            f"- Grand Total: {_money(invoice_data, 'total')}"
         )
 
     if any(w in q for w in ["summarize", "summary", "details", "about"]):

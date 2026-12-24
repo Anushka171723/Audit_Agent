@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, TypedDict
 
 from ..config import Settings
+from ..extraction.currency import normalise_currency, DEFAULT_CURRENCY
 from ..extraction.evidence import field_evidence
 from ..extraction.llm import Extractor
 from ..repository import Repository, vendor_key
@@ -32,7 +33,7 @@ def _safe(error: Exception) -> str:
 
 EXTRACTED_FIELDS = (
     "document_type", "invoice_no", "date", "vendor", "customer_name", "gstin", "category",
-    "classification", "amount", "discount", "tax", "total", "payment_method", "ocr_quality", "items",
+    "classification", "amount", "discount", "tax", "total", "payment_method", "currency", "ocr_quality", "items",
 )
 
 
@@ -151,6 +152,7 @@ def prepare_node(state: AuditState, deps: Deps) -> dict:
     carried = state.get("carried_flags")
     if carried is None:
         carried = [f for f in extracted.get("audit_flags", []) if f == "duplicate_candidate"]
+    extracted["currency"] = normalise_currency(extracted.get("currency")) or DEFAULT_CURRENCY
     extracted["audit_flags"] = recompute_flags(extracted, carried)
 
     # Validity gate (ported from the original app: is this even an invoice?)

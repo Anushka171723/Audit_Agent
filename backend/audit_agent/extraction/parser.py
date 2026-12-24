@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 from ..config import groq_model
+from .currency import resolve_currency
 
 
 GROQ_EXTRACTION_PROMPT = """You are an expert Invoice Intelligence and Audit Extraction System.
@@ -142,6 +143,7 @@ Required Output Schema:
 "tax": 0,
 "total": 0,
 "payment_method": "",
+"currency": "",
 "ocr_quality": "",
 "items": [
 {{
@@ -338,6 +340,7 @@ def _normalise_invoice_data(data: dict, raw_text: str = "") -> dict:
         "tax": _to_number(data.get("tax")),
         "total": _to_number(data.get("total")),
         "payment_method": str(data.get("payment_method") or "").strip(),
+        "currency": resolve_currency(data.get("currency"), raw_text),
         "ocr_quality": ocr_quality if ocr_quality in OCR_QUALITIES else "moderate",
         "items": [_normalise_item(item) for item in items if isinstance(item, dict)],
         "audit_flags": [flag for flag in audit_flags if flag in AUDIT_FLAGS],

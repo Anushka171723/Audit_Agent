@@ -8,6 +8,8 @@ from __future__ import annotations
 from collections import Counter
 from statistics import median
 
+from ..extraction.currency import DEFAULT_CURRENCY, currency_of
+
 AMOUNT_ANOMALY_MULTIPLIER = 3.0     # flag when total > 3x the vendor's own median
 MIN_HISTORY_FOR_ANOMALY = 3         # a median of 1-2 invoices is not a baseline
 FIRST_TIME_VENDOR_THRESHOLD = 50_000  # INR; first invoice from an unknown vendor above this is flagged
@@ -29,8 +31,12 @@ def evaluate_vendor_rules(current: dict, history: list[dict]) -> list[dict]:
     if not str(current.get("vendor") or "").strip():
         return []
     issues: list[dict] = []
+    currency = currency_of(current)
+    foreign = currency != DEFAULT_CURRENCY
     total = _num(current.get("total"))
-    totals = [t for t in (_num(h.get("total")) for h in history) if t > 0]
+    # An amount is only comparable with amounts in the same currency.
+    same = [h for h in history if currency_of(h) == currency]
+    totals = [t for t in (_num(h.get("total")) for h in same) if t > 0]
 
     if len(totals) >= MIN_HISTORY_FOR_ANOMALY and total > 0:
         baseline = median(totals)
@@ -42,7 +48,7 @@ def evaluate_vendor_rules(current: dict, history: list[dict]) -> list[dict]:
                             f"{AMOUNT_ANOMALY_MULTIPLIER:g}x"),
             })
 
-    if not history and total > FIRST_TIME_VENDOR_THRESHOLD:
+    if not history and total > FIRST_TIME_VENDOR_THRESHOLD and not foreign:  # the threshold is a rupee amount
         issues.append({
             "field": "vendor", "severity": "medium", "rule": "VENDOR_FIRST_TIME_HIGH_VALUE",
             "message": (f"First invoice from this vendor and total {total:,.2f} exceeds the "
@@ -51,7 +57,7 @@ def evaluate_vendor_rules(current: dict, history: list[dict]) -> list[dict]:
 
     known = {g for g in (_gstin(h.get("gstin")) for h in history) if g}
     now = _gstin(current.get("gstin"))
-    if known and now and now not in known:
+    if known and now and now not in known and not foreign:  # GSTINs are an Indian-rupee concept
         issues.append({
             "field": "gstin", "severity": "high", "rule": "VENDOR_GSTIN_CHANGED",
             "message": f"GSTIN {now} differs from the GSTIN(s) previously used by this vendor: {', '.join(sorted(known))}",
@@ -60,11 +66,26 @@ def evaluate_vendor_rules(current: dict, history: list[dict]) -> list[dict]:
 
 
 def vendor_profile(name: str, invoices: list[dict]) -> dict:
-    """Summary of a vendor from all of its stored (non-rejected) invoices, oldest first."""
+    """Summary of a vendor from all of its stored (non-rejected) invoices, oldest first.
+
+    Money is never mixed across currencies: the statistics use the vendor's main currency (the one most of
+    its invoices are in, rupees on a tie) and any other currency is listed separately in `other_currencies`.
+    """
     # A stored invoice flagged as a duplicate is the same spend counted twice: keep it out of the money.
     is_dup = lambda inv: any(x.get("rule") == "DUPLICATE_INVOICE" for x in inv.get("issues", []))  # noqa: E731
     counted = [i for i in invoices if not is_dup(i)]
-    totals = [t for t in (_num(i.get("total")) for i in counted) if t > 0]
+    by_currency: Counter = Counter(currency_of(i) for i in counted)
+    main = max(by_currency, key=lambda c: (by_currency[c], c == DEFAULT_CURRENCY)) if by_currency else DEFAULT_CURRENCY
+    in_main = [i for i in counted if currency_of(i) == main]
+    totals = [t for t in (_num(i.get("total")) for i in in_main) if t > 0]
+    other: dict[str, dict] = {}
+    for inv in counted:
+        code = currency_of(inv)
+        if code == main:
+            continue
+        entry = other.setdefault(code, {"currency": code, "invoice_count": 0, "total": 0.0})
+        entry["invoice_count"] += 1
+        entry["total"] = round(entry["total"] + max(_num(inv.get("total")), 0.0), 2)
     gstins: dict[str, dict] = {}
     for inv in invoices:
         g = _gstin(inv.get("gstin"))
@@ -85,6 +106,8 @@ def vendor_profile(name: str, invoices: list[dict]) -> dict:
         "vendor": name,
         "invoice_count": len(invoices),
         "duplicates_excluded_from_spend": len(invoices) - len(counted),
+        "currency": main,
+        "other_currencies": list(other.values()),
         "total_spend": round(sum(totals), 2),
         "average_amount": round(sum(totals) / len(totals), 2) if totals else 0.0,
         "median_amount": round(median(totals), 2) if totals else 0.0,

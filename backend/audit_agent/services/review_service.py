@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 
 from ..repository import Repository
+from ..rules.audit import fired_rules
 from ..workflow.graph import ReviewState, build_review_graph
 from ..workflow.nodes import EXTRACTED_FIELDS, Deps, result_fields
 from ..workflow.review_state import TransitionError
@@ -68,7 +69,7 @@ class ReviewService:
                 "changed_fields": changed,
                 "audit_status_before": previous_audit, "audit_status_after": result["audit_status"],
                 "risk_score_before": doc["risk_score"], "risk_score_after": result["audit"]["risk_score"],
-                "rules_fired": sorted({i.get("rule", "") for i in result["audit"]["issues"]}),
+                "rules_fired": fired_rules(result["audit"]["issues"]),
                 "checks_rerun": True,
             },
         )

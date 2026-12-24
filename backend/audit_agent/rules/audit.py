@@ -1,6 +1,7 @@
 import re
 from datetime import date, datetime
 
+from ..extraction.currency import DEFAULT_CURRENCY, normalise_currency
 from .gstin import check_character, validate_gstin
 
 
@@ -22,7 +23,9 @@ ISSUE_PENALTIES = {
     "high": 25,
     "medium": 10,
     "low": 5,
+    "info": 0,  # a note, not a finding: no score change and it never blocks Passed
 }
+FOREIGN_GST_NOTE = "Foreign currency ({code}) \u2014 GST checks skipped"
 AUDIT_FLAG_ISSUES = {
     "missing_gstin": ("gstin", "GSTIN is missing", "medium", "GSTIN_MISSING"),
     "duplicate_candidate": ("duplicate", "Duplicate candidate detected", "high", "DUPLICATE_INVOICE"),
@@ -47,6 +50,7 @@ RULE_CATALOGUE = {
     "INVALID_DOCUMENT": "The file does not look like a valid invoice (no readable text, no vendor, no total, ...).",
     "VENDOR_AMOUNT_ANOMALY": "Invoice total is more than 3x the vendor's own historical median.",
     "VENDOR_FIRST_TIME_HIGH_VALUE": "First invoice ever seen from this vendor and it exceeds the first-time-vendor threshold.",
+    "FOREIGN_CURRENCY": "Information only: the invoice is not in rupees, so GSTIN and GST checks are skipped (never counted as a finding).",
     "VENDOR_GSTIN_CHANGED": "Known vendor now presents a GSTIN that differs from every GSTIN seen before.",
 }
 CRITICAL_FLAGS = {
@@ -100,6 +104,11 @@ def dedupe_issues(issues: list[dict]) -> list[dict]:
             order.append(key)
         keep[key] = issue
     return [keep[k] for k in order]
+
+
+def fired_rules(issues: list[dict]) -> list[str]:
+    """Sorted ids of the rules that raised a finding. Information notes are not findings."""
+    return sorted({i.get("rule", "") for i in issues if i.get("severity") != "info"})
 
 
 def _to_float(value: object) -> float:
@@ -177,6 +186,8 @@ def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) ->
     scored and routed exactly like built-in issues."""
     issues = []
     audit_flags = invoice_data.get("audit_flags", [])
+    currency = normalise_currency(invoice_data.get("currency")) or DEFAULT_CURRENCY
+    foreign = currency != DEFAULT_CURRENCY  # GSTIN / GST rules are Indian-rupee rules
 
     if not isinstance(audit_flags, list):
         audit_flags = []
@@ -195,13 +206,14 @@ def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) ->
         if not invoice_data.get(field):
             severity = "high" if field in ["date", "total"] else "medium"
             if field == "gstin":
-                _add_issue(issues, "gstin", "GSTIN is missing", "medium", "GSTIN_MISSING")
+                if not foreign:
+                    _add_issue(issues, "gstin", "GSTIN is missing", "medium", "GSTIN_MISSING")
             else:
                 _add_issue(issues, field, f"{field} is missing", severity, "MISSING_REQUIRED_FIELD")
 
     for flag in audit_flags:
         issue = AUDIT_FLAG_ISSUES.get(flag)
-        if issue:
+        if issue and not (foreign and issue[3] == "GSTIN_MISSING"):
             _add_issue(issues, *issue)
 
     invoice_date = _parse_invoice_date(invoice_data.get("date"))
@@ -209,7 +221,9 @@ def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) ->
         _add_issue(issues, "date", "Future invoice date detected", "high", "FUTURE_DATE")
 
     gstin = str(invoice_data.get("gstin") or "").strip().upper()
-    if gstin and not GSTIN_PATTERN.match(gstin):
+    if foreign:
+        _add_issue(issues, "currency", FOREIGN_GST_NOTE.format(code=currency), "info", "FOREIGN_CURRENCY")
+    elif gstin and not GSTIN_PATTERN.match(gstin):
         _add_issue(issues, "gstin", "GSTIN format is invalid", "high", "GSTIN_FORMAT_INVALID")
     elif gstin and validate_gstin(gstin) == "checksum":
         _add_issue(
@@ -279,7 +293,7 @@ def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) ->
     if str(invoice_data.get("ocr_quality") or "").strip().lower() == "poor":
         _add_issue(issues, "ocr_quality", "Poor OCR quality detected", "medium", "POOR_OCR")
 
-    if amount > HIGH_AMOUNT_LIMIT:
+    if amount > HIGH_AMOUNT_LIMIT and not foreign:  # the limit is a rupee amount
         _add_issue(
             issues,
             "high_value",
@@ -310,12 +324,13 @@ def audit_invoice(invoice_data: dict, extra_issues: list[dict] | None = None) ->
                 has_critical_issues = True
                 break
     
-    status = status_from_score(score, force_warning=False, issue_count=len(issues), critical_issues=has_critical_issues)
+    findings = [i for i in issues if i.get("severity") != "info"]
+    status = status_from_score(score, force_warning=False, issue_count=len(findings), critical_issues=has_critical_issues)
 
     return {
         "status": status,
         "risk_score": score,
-        "issue_count": len(issues),
+        "issue_count": len(findings),
         "issues": issues,
         "debugging_info": debugging_info,
     }
