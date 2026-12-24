@@ -94,6 +94,9 @@ All settings are environment variables you provide yourself (see `.env.example`;
 | `GROQ_API_KEY` | LLM field extraction and chat phrasing | Rule-based parser is used |
 | `GROQ_MODEL` | Groq model name (default `openai/gpt-oss-120b`; Groq retires models, so change it if you see `model_not_found` in the logs) | Default |
 | `MONGODB_URI` / `MONGODB_DB` | MongoDB connection | **Demo mode**: in-memory store, data lost on restart |
+| `JWT_SECRET` | Signs the login session cookie. Generate your own long random value (command in `.env.example`) | A random secret per API process: **everyone is logged out whenever the API restarts** |
+| `SESSION_HOURS` | How long a login lasts | 12 |
+| `COOKIE_SECURE` | Set `true` when served over HTTPS so the cookie is never sent over plain HTTP | `false` |
 
 ### Frontend
 
@@ -117,11 +120,11 @@ pip install pytest httpx          # or: pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**214 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
+**231 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
 
 The first 57 tests were written against the original code *before* any refactoring and still pass. One of them (`test_well_formed_gstin_is_accepted`) listed the placeholder `29ABCDE1234F1Z5` as valid; it is well-formed but fails the checksum, so the test was updated when checksum validation was added.
 
-There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 214.
+There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 231.
 
 ## Evaluation
 
@@ -154,6 +157,14 @@ The theme is Ink + Magenta on a warm cream background (magenta is the brand acce
 |---|---|
 | ![Dashboard, dark mode](docs/screenshots/dashboard-dark.png) | ![Review queue, dark mode](docs/screenshots/review-queue-dark.png) |
 | ![Invoice detail, dark mode](docs/screenshots/invoice-detail-dark.png) | |
+
+Sign-in and sign-up (light and dark), and the phone navigation with the account menu and the invoice detail at 375px:
+
+| | |
+|---|---|
+| ![Login](docs/screenshots/login.png) | ![Register, dark mode](docs/screenshots/register-dark.png) |
+
+<img src="docs/screenshots/mobile-login.png" alt="Login on mobile" width="180"> <img src="docs/screenshots/mobile-nav-more-dark.png" alt="Mobile More menu with name and Log out, dark" width="180"> <img src="docs/screenshots/mobile-invoice-detail.png" alt="Invoice detail on mobile" width="180"> <img src="docs/screenshots/mobile-invoice-detail-dark.png" alt="Invoice detail on mobile, dark" width="180">
 
 The layout is responsive; on a phone the sidebar becomes a top bar (light and dark):
 
@@ -192,14 +203,14 @@ backend/audit_agent/
   evaluation/     fixed evaluation set and runner
   repository.py   the only module that touches MongoDB (hash-chained events)
   legacy/         original chat and database helpers, kept for the chat feature
-backend/tests/    214 tests
+backend/tests/    231 tests
 frontend/         React + Vite + Tailwind UI
 docs/screenshots/ screenshots used above (light and dark)
 ```
 
 ## Known limitations and honest notes
 
-- **No authentication.** The reviewer name is a self-declared label (header / the "Your name" box) recorded as-is in the audit trail. Roles and logins are out of scope.
+- **Accounts are basic and data is shared.** Sign-in is email + password (Argon2id hashes only; passwords are never stored or logged) with a JWT in an httpOnly, SameSite=Lax cookie, and every route except `/api/health` needs it. **All signed-in users see the same invoices, vendors, reports and chat data: there is no per-user or per-team separation.** There are also no roles, password reset, email verification, rate limiting or account lockout, and anyone can register. The audit trail records the signed-in user's name from the server session (client-sent names are ignored). Logging out ends that account's sessions on every device. Without your own `JWT_SECRET`, sessions end when the API restarts.
 - **Per-field extraction confidence is not provided.** Neither Tesseract (via `image_to_string`) nor the Groq chat API returns a trustworthy per-field probability, so none is shown. The UI instead shows a *grounding check*: whether each extracted value can be located in the OCR text (found / not found / not extracted / entered by reviewer).
 - **Live verification (19 Dec 2026), and its limits.** Run on the development machine with the real services:
   - **Tesseract 5.4 OCR**: read a PNG invoice and an image-only (scanned-style) PDF correctly. A text-layer PDF was read directly.
