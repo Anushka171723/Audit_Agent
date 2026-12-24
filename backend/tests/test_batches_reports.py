@@ -122,3 +122,41 @@ def test_sample_4001_has_one_gstin_finding_and_is_scored_once(client):
     inv = client.get("/api/invoices/" + next(i["id"] for i in items if i["invoice_no"] == "SMP-4001")).json()
     assert sorted(i["rule"] for i in inv["issues"]) == ["GSTIN_MISSING", "VENDOR_FIRST_TIME_HIGH_VALUE"]
     assert inv["risk_score"] == 80
+
+
+def test_loading_samples_twice_is_safe_and_reports_already_loaded(client):
+    first = client.post("/api/samples/load")
+    assert first.status_code == 200 and first.json()["already_loaded"] is False
+    second = client.post("/api/samples/load")
+    assert second.status_code == 200 and second.json()["already_loaded"] is True
+    assert second.json()["batch"]["id"] == first.json()["batch"]["id"]
+    assert client.get("/api/invoices?limit=100").json()["total"] == 10  # nothing was added the second time
+
+
+def test_simultaneous_sample_loads_do_not_duplicate(client, monkeypatch):
+    """A double click or two open tabs: the requests used to pass the 'already loaded?' check together
+    and each load a full copy (30 sample invoices from 3 clicks)."""
+    import threading
+    import time
+
+    from audit_agent.repository import Repository
+
+    real_count = Repository.count_invoices
+
+    def slow_count(self, *a, **kw):  # widen the check-then-load window so the overlap is certain
+        n = real_count(self, *a, **kw)
+        time.sleep(0.15)
+        return n
+
+    monkeypatch.setattr(Repository, "count_invoices", slow_count)
+    results = []
+
+    def go():
+        results.append(client.post("/api/samples/load").json()["already_loaded"])
+
+    threads = [threading.Thread(target=go) for _ in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(results) == [False, True, True, True]
+    assert client.get("/api/invoices?limit=100").json()["total"] == 10
+    assert len(client.get("/api/batches").json()["items"]) == 1

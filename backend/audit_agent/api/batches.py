@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile
@@ -101,9 +102,19 @@ def describe_samples(c: Container = Depends(get_container)):
                     "duplicate/vendor check and routing step runs for real."}
 
 
+_SAMPLES_LOCK = threading.Lock()
+
+
 @router.post("/samples/load")
 def load_samples(c: Container = Depends(get_container)):
-    """Run the built-in sample invoices through the real workflow. Idempotent."""
+    """Run the built-in sample invoices through the real workflow. Idempotent, and safe against a
+    double click or two tabs: the "already loaded?" check and the load happen under one lock, so a
+    second request waits and then reports "already loaded" instead of loading a second copy."""
+    with _SAMPLES_LOCK:
+        return _load_samples_once(c)
+
+
+def _load_samples_once(c: Container) -> dict:
     if c.repo.count_invoices(is_sample=True):
         batch = next((b for b in c.repo.list_batches() if b.get("is_sample")), None)
         return {"already_loaded": True, "batch": _batch_view(c, batch) if batch else None}
