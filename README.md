@@ -148,7 +148,7 @@ Captured from the running app in sample mode (all data is synthetic).
 | ![Upload and sample mode](docs/screenshots/upload-and-sample-mode.png) | ![Invoice detail](docs/screenshots/invoice-detail.png) |
 | ![Vendor intelligence](docs/screenshots/vendor-intelligence.png) | ![Reports and evaluation](docs/screenshots/reports-and-evaluation.png) |
 
-The theme is Navy + Teal. Light is the default; the sun/moon button in the sidebar switches to dark mode and the choice is remembered in the browser. The sidebar collapses to icons. Rule codes (for example `DUPLICATE_INVOICE`) are shown in plain language ("Duplicate invoice") with the code kept in a tooltip, and rupee amounts use Indian digit grouping.
+The theme is Ink + Magenta on a warm cream background (magenta is the brand accent only; Passed, Warning and Failed keep green, amber and red). Light is the default; the sun/moon button in the sidebar switches to dark mode and the choice is remembered in the browser. The sidebar collapses to icons. Rule codes (for example `DUPLICATE_INVOICE`) are shown in plain language ("Duplicate invoice") with the code kept in a tooltip, and rupee amounts use Indian digit grouping.
 
 | | |
 |---|---|
