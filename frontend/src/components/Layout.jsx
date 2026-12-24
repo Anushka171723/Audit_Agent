@@ -15,7 +15,6 @@ const NAV = [
   { to: '/chat', text: 'Ask the data', short: 'Ask', icon: 'chat', group: 'Insights' },
 ]
 
-const COLLAPSE_KEY = 'sidebar'
 const iconBtn = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sidebar-text ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-accent'
 
 /** Sun/moon button. Light is the default; the choice is remembered. */
@@ -134,15 +133,46 @@ function MobileNav({ queue, user, onLogout }) {
   )
 }
 
+/** Desktop "More" dropdown: holds the destinations that do not fit in the bar at tablet width. */
+function TopMore({ items, pathname }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e) => e.key === 'Escape' && setOpen(false)
+    const onDown = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false)
+    document.addEventListener('keydown', onKey); document.addEventListener('pointerdown', onDown)
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown) }
+  }, [open])
+  const active = items.some((n) => pathname.startsWith(n.to))
+  return (
+    <div ref={ref} className="relative lg:hidden">
+      <button type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)} className={`${topLink(active || open)} cursor-pointer`}>
+        More<Icon name="chevron" className={`h-3.5 w-3.5 transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl bg-card p-1.5 shadow-lift ring-1 ring-line">
+          {items.map(({ to, text, icon }) => (
+            <NavLink key={to} to={to} role="menuitem" onClick={() => setOpen(false)} className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${isActive ? 'bg-accent-soft text-accent-text' : 'text-heading hover:bg-subtle'}`}>
+              <Icon name={icon} className="h-4 w-4" />{text}
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const topLink = (active) => `relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-sidebar-accent ${active ? 'bg-sidebar-accent/15 text-sidebar-accent' : 'text-sidebar-text hover:bg-white/5 hover:text-white'}`
+const TOP_MORE = NAV.filter((n) => MORE.includes(n.to))
+
 export default function Layout() {
   const [health, setHealth] = useState(null)
   const [queue, setQueue] = useState(null)
   const { user, logout } = useAuth()
-  const reviewer = user?.name || ''
   const [theme, toggleTheme] = useTheme()
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1')
+  const { pathname } = useLocation()
 
-  useEffect(() => { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') }, [collapsed])
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ offline: true }))
     const load = () => api.queue({ limit: 1 }).then((q) => setQueue(q.total)).catch(() => {})
@@ -151,102 +181,42 @@ export default function Layout() {
     return () => clearInterval(t)
   }, [])
 
-  const linkClass = ({ isActive }) =>
-    `group relative flex items-center gap-3 rounded-lg py-2 [@media(max-height:700px)]:py-1.5 text-sm font-medium transition-colors ${collapsed ? 'justify-center px-0' : 'px-3'} ${
-      isActive ? 'bg-sidebar-active text-sidebar-active-text' : 'text-sidebar-text hover:bg-white/5 hover:text-white'
-    }`
-
   const signOut = () => logout().catch(() => {})
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only z-[70] rounded-md bg-accent px-4 py-2 text-sm font-semibold text-on-accent focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
-      {/* desktop sidebar: the outer column is navy for the full page height, the inner part stays in view while the page scrolls */}
-      <div className={`hidden shrink-0 bg-sidebar transition-[width] duration-200 md:block ${collapsed ? 'w-[72px]' : 'w-64'}`}>
-        <aside className="sticky top-0 flex h-screen flex-col border-r border-white/5" aria-label="Sidebar">
-          <div className={`py-5 [@media(max-height:700px)]:py-3 ${collapsed ? 'flex justify-center px-0' : 'px-3'}`}>
-            <Link to="/" aria-label="Go to dashboard" title="Go to dashboard" className={`flex cursor-pointer items-center gap-3 rounded-xl transition-colors hover:bg-white/5 ${collapsed ? 'p-1' : 'px-2 py-1.5'}`}>
-              <LogoMark />
-              {!collapsed && (
-                <div className="min-w-0 leading-tight">
-                  <div className="text-sm font-semibold text-white">Invoice Audit</div>
-                  <div className="truncate text-xs text-sidebar-text/70">Rules check. People decide.</div>
-                </div>
-              )}
-            </Link>
-          </div>
 
-          <nav className="no-scrollbar flex-1 overflow-y-auto px-3" aria-label="Main">
-            {NAV.map(({ to, text, icon, group }, idx) => {
-              const head = group !== NAV[idx - 1]?.group
-              return (
-                <div key={to}>
-                  {head && (collapsed
-                    ? <div className="mx-3 my-3 border-t border-white/10" />
-                    : <div className="px-3 pb-1 pt-4 [@media(max-height:700px)]:pt-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-text/50">{group}</div>)}
-                  <NavLink to={to} end={to === '/'} className={linkClass} aria-label={text}>
-                    {({ isActive }) => (
-                      <>
-                        {isActive && <span className="absolute left-0 top-1.5 h-6 w-1 rounded-r bg-sidebar-accent" />}
-                        <span className="relative">
-                          <Icon name={icon} className={`h-5 w-5 ${isActive ? 'text-sidebar-accent' : 'text-sidebar-text/60 group-hover:text-sidebar-text'}`} />
-                          {collapsed && to === '/inbox' && queue > 0 && <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-sidebar-accent ring-2 ring-sidebar" />}
-                        </span>
-                        {!collapsed && <span className="flex-1">{text}</span>}
-                        {!collapsed && to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-2 py-0.5 text-[11px] font-semibold text-[#16131A]">{queue}</span>}
-                        {collapsed && (
-                          <span role="tooltip" className="pointer-events-none absolute left-full z-40 ml-3 whitespace-nowrap rounded-md bg-card px-2.5 py-1 text-xs font-medium text-heading opacity-0 shadow-lg ring-1 ring-line transition-opacity group-hover:opacity-100">
-                            {text}{to === '/inbox' && queue > 0 ? ` (${queue})` : ''}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </NavLink>
-                </div>
-              )
-            })}
-            {!collapsed && queue > 0 && (
-              <Link to="/inbox" className="mx-0 mb-3 mt-4 block rounded-xl bg-white/5 p-3 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white"><Icon name="warning" className="h-4 w-4 text-sidebar-accent" />{queue} waiting for review</div>
-                <div className="mt-1 flex items-center gap-1 text-xs text-sidebar-accent">Open the queue <Icon name="arrow" className="h-3.5 w-3.5" /></div>
-              </Link>
-            )}
+      {/* desktop and tablet top bar */}
+      <header className="sticky top-0 z-40 hidden border-b border-white/10 bg-sidebar md:block">
+        <div className="mx-auto flex h-16 max-w-[88rem] items-center gap-3 px-4 lg:px-8">
+          <Link to="/" aria-label="Go to dashboard" title="Go to dashboard" className="-ml-1 mr-1 flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-white/5">
+            <LogoMark className="h-8 w-8" /><span className="text-sm font-semibold text-white">Invoice Audit</span>
+          </Link>
+          <nav aria-label="Main" className="flex min-w-0 flex-1 items-center justify-center gap-0.5">
+            {NAV.map(({ to, short, icon }) => (
+              <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `${topLink(isActive)} ${MORE.includes(to) ? 'max-lg:hidden' : ''}`}>
+                <Icon name={icon} className="hidden h-4 w-4 xl:block" />{short}
+                {to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-1.5 text-[11px] font-bold leading-[1.1rem] text-[#16131A]" aria-label={`${queue} waiting for review`}>{queue}</span>}
+              </NavLink>
+            ))}
+            <TopMore items={TOP_MORE} pathname={pathname} />
           </nav>
-
-
-          <div className={`border-t border-white/10 ${collapsed ? 'flex flex-col items-center gap-3 px-2 py-4' : 'space-y-3 p-4 [@media(max-height:700px)]:space-y-2 [@media(max-height:700px)]:py-3'}`}>
-            {collapsed ? (
-              <>
-                <button type="button" onClick={() => setCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar" className={iconBtn}><Icon name="expand" className="h-4 w-4" /></button>
-                <ThemeToggle theme={theme} onToggle={toggleTheme} />
-                <StatusPill health={health} dotOnly side="right" />
-                <span title={`Logged in as ${reviewer}`}><Avatar name={reviewer} /></span>
-                <button type="button" onClick={signOut} aria-label="Log out" title="Log out" className={iconBtn}><Icon name="logout" className="h-4 w-4" /></button>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <StatusPill health={health} />
-                  <div className="flex items-center gap-2">
-                    <ThemeToggle theme={theme} onToggle={toggleTheme} />
-                    <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={iconBtn}><Icon name="collapse" className="h-4 w-4" /></button>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2 ring-1 ring-inset ring-white/10">
-                  <Avatar name={reviewer} />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[11px] leading-none text-sidebar-text/70">Logged in as</div>
-                    <div className="mt-1 truncate text-sm font-medium text-white" title={user?.email}>{reviewer}</div>
-                  </div>
-                  <button type="button" onClick={signOut} aria-label="Log out" title="Log out" className={iconBtn}><Icon name="logout" className="h-4 w-4" /></button>
-                </div>
-              </>
-            )}
+          <div className="flex shrink-0 items-center gap-2">
+            <StatusPill health={health} side="below" />
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            <span className="hidden items-center gap-2 pl-1 lg:flex" title={user?.email}>
+              <Avatar name={user?.name} className="h-8 w-8" />
+              <span className="hidden max-w-[9rem] truncate text-sm font-medium text-white xl:block">{user?.name}</span>
+            </span>
+            <button type="button" onClick={signOut} aria-label="Log out" title="Log out" className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-sidebar-text ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-sidebar-accent">
+              <Icon name="logout" className="h-4 w-4" /><span className="hidden xl:inline">Log out</span>
+            </button>
           </div>
-        </aside>
-      </div>
+        </div>
+      </header>
 
-      {/* mobile header */}
+      {/* mobile header: logo, Live, theme only */}
       <header className="bg-sidebar md:hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <Link to="/" aria-label="Go to dashboard" title="Go to dashboard" className="-m-1 flex cursor-pointer items-center gap-2 rounded-lg p-1 hover:bg-white/5"><LogoMark className="h-7 w-7" /><span className="text-sm font-semibold text-white">Invoice Audit</span></Link>
@@ -263,7 +233,7 @@ export default function Layout() {
         {health?.offline && (
           <div role="alert" className="bg-bad-text px-4 py-2 text-center text-sm text-white">Can't reach the server. Start the backend, then refresh.</div>
         )}
-        <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 pb-28 pt-8 focus:outline-none md:px-10 md:py-12"><Outlet /></main>
+        <main id="main" tabIndex={-1} className="mx-auto max-w-[88rem] px-4 pb-28 pt-8 focus:outline-none md:px-8 md:pb-12 md:pt-10"><Outlet /></main>
       </div>
     </div>
   )

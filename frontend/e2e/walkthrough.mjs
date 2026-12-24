@@ -43,7 +43,7 @@ log('dashboard after samples:', JSON.stringify(await page.locator('a.lift').allI
 await shot('01-dashboard', { fullPage: true })
 
 // upload page: sample mode shows the batch result
-await page.getByRole('link', { name: 'Upload & audit' }).first().click()
+await page.locator('header.sticky').getByRole('link', { name: 'Upload', exact: true }).click()
 await page.getByText('Try sample data').waitFor()
 await page.getByRole('button', { name: /Show sample results/ }).click()
 await page.getByText('Sample invoices (synthetic)').waitFor({ timeout: 20000 })
@@ -51,7 +51,7 @@ log('sample batch rendered; rows:', await page.locator('tbody tr').count())
 await shot('02-sample-results', { fullPage: true })
 
 // review queue
-await page.getByRole('link', { name: /Review queue/ }).first().click()
+await page.locator('header.sticky').getByRole('link', { name: /^Queue/ }).click()
 await page.getByText('Needs review').first().waitFor()
 await page.locator('tbody tr').first().waitFor()
 log('queue rows:', await page.locator('tbody tr').count())
