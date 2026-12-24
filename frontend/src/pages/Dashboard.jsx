@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
-import { ago, label, money, num } from '../format'
+import { ago, label, money, num, otherCurrencies, totalsByCurrency } from '../format'
 import Icon from '../components/Icon'
 import { Donut } from '../components/charts'
 import EmptyActions from '../components/EmptyActions'
@@ -106,7 +106,10 @@ export default function Dashboard() {
 
   const c = all.data?.counts
   const total = c?.total || 0
-  const amount = (all.data?.items || []).reduce((a, i) => a + (Number(i.total) || 0), 0)
+  const byCurrency = totalsByCurrency(all.data?.items || [])
+  const amount = byCurrency.INR || 0   // rupees only: other currencies are never added in
+  const others = otherCurrencies(byCurrency)
+  const inrCount = (all.data?.items || []).filter((i) => (i.currency || 'INR') === 'INR').length
   const pct = (n) => (total ? `${Math.round((n / total) * 100)}% of all invoices` : 'No invoices yet')
   const waiting = c?.awaiting_review || 0
 
@@ -122,7 +125,7 @@ export default function Dashboard() {
             <StatCard icon="tick" tone="ok" label="Passed" value={num(c.passed)} hint={pct(c.passed)} to="/inbox?tab=passed" />
             <StatCard icon="warning" tone="warn" label="Warning" value={num(c.warning)} hint={pct(c.warning)} to="/inbox?tab=warning" />
             <StatCard icon="cross" tone="bad" label="Failed" value={num(c.failed)} hint={pct(c.failed)} to="/inbox?tab=failed" />
-            <StatCard icon="rupee" tone="info" label="Total amount audited" value={money(amount)} hint={`across ${num(total)} invoice${total === 1 ? '' : 's'}`} className="col-span-2 lg:col-span-1" />
+            <StatCard icon="rupee" tone="info" label={others ? 'Total audited (INR)' : 'Total amount audited'} value={money(amount)} hint={others ? `${num(inrCount)} rupee invoice${inrCount === 1 ? '' : 's'} · not added: ${others}` : `across ${num(total)} invoice${total === 1 ? '' : 's'}`} className="col-span-2 lg:col-span-1" />
           </div>
 
           {total === 0 ? (

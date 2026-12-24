@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { dateTime, indianise, label, money } from '../format'
+import Icon from '../components/Icon'
 import Markdown from '../components/Markdown'
 import ReviewActions from '../components/ReviewActions'
 import { Button, Card, ErrorBox, ReviewBadge, RiskScore, RuleChip, SEVERITY, SampleTag, Spinner, StatusBadge, Td, Th } from '../components/ui'
@@ -166,7 +167,7 @@ export default function InvoiceDetail() {
             {i.corrections_count > 0 && <span className="shrink-0">· corrected {i.corrections_count}×</span>}
           </p>
         </div>
-        <div className="flex items-center justify-between gap-4 sm:block sm:text-right"><div className="num text-2xl font-semibold text-heading">{money(i.total)}</div><RiskScore score={i.risk_score} /></div>
+        <div className="flex items-center justify-between gap-4 sm:block sm:text-right"><div className="num text-2xl font-semibold text-heading">{money(i.total, i.currency)}</div><RiskScore score={i.risk_score} /></div>
       </div>
 
       <Card className="mb-6">
@@ -189,9 +190,9 @@ export default function InvoiceDetail() {
       <div className="grid gap-8 lg:grid-cols-5">
         <div className="min-w-0 space-y-8 lg:col-span-3">
           <Card title={`Findings (${i.issue_count})`}>
-            {i.issues.length === 0 ? <p className="text-sm text-ok-text">No rule fired. Every deterministic check passed.</p> : (
+            {i.issues.filter((x) => x.severity !== 'info').length === 0 ? <p className="text-sm text-ok-text">No rule fired. Every deterministic check passed.</p> : (
               <ul className="space-y-3">
-                {i.issues.map((x, n) => (
+                {i.issues.filter((x) => x.severity !== 'info').map((x, n) => (
                   <li key={n} className={`rounded-xl border border-line border-l-4 bg-subtle/50 p-4 ${EDGE[x.severity] || 'border-l-line'}`}>
                     <div className="flex flex-wrap items-center gap-2">
                       <RuleChip rule={x.rule} />
@@ -202,6 +203,9 @@ export default function InvoiceDetail() {
                 ))}
               </ul>
             )}
+            {i.issues.filter((x) => x.severity === 'info').map((x, n) => (
+              <p key={n} className="mt-3 flex items-start gap-2 rounded-lg bg-subtle px-3 py-2 text-sm text-body"><Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-muted" /><span><span className="font-semibold text-heading">Note: </span>{x.message}</span></p>
+            ))}
             {i.duplicate_of && (
               <p className="mt-3 rounded bg-warn-soft px-3 py-2 text-sm text-warn-text">
                 Possible duplicate of <Link className="font-medium underline" to={`/invoices/${i.duplicate_of.invoice_id}`}>{i.duplicate_of.invoice_no || 'an earlier invoice'}</Link>: {i.duplicate_of.detail}.
@@ -217,7 +221,7 @@ export default function InvoiceDetail() {
                 return (
                   <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
                     <dt className="col-span-2 text-sm text-muted sm:col-span-1">{text}</dt>
-                    <dd className={`min-w-0 break-words text-sm ${numeric ? 'num' : ''} font-medium text-heading`}>{numeric ? money(i[k]) : i[k] || <span className="font-normal text-muted">empty</span>}</dd>
+                    <dd className={`min-w-0 break-words text-sm ${numeric ? 'num' : ''} font-medium text-heading`}>{numeric ? money(i[k], i.currency) : i[k] || <span className="font-normal text-muted">empty</span>}</dd>
                     <dd className="text-right">{g && GROUNDING[g] && <span title={GROUNDING[g][2]} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${GROUNDING[g][1]}`}>{GROUNDING[g][0]}</span>}</dd>
                   </div>
                 )
@@ -233,7 +237,7 @@ export default function InvoiceDetail() {
                 <table className="min-w-full divide-y divide-line">
                   <thead className="bg-subtle"><tr><Th>Item</Th><Th>Qty</Th><Th>Unit price</Th><Th>Amount</Th></tr></thead>
                   <tbody className="divide-y divide-line">
-                    {i.items.map((it, n) => <tr key={n}><Td>{it.product || it.description}</Td><Td className="num">{it.quantity}</Td><Td className="num">{money(it.unit_price)}</Td><Td className="num">{money(it.amount)}</Td></tr>)}
+                    {i.items.map((it, n) => <tr key={n}><Td>{it.product || it.description}</Td><Td className="num">{it.quantity}</Td><Td className="num">{money(it.unit_price, i.currency)}</Td><Td className="num">{money(it.amount, i.currency)}</Td></tr>)}
                   </tbody>
                 </table>
               </div>

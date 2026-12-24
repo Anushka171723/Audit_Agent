@@ -66,6 +66,7 @@ Each issue returned by the API carries `rule`, `severity`, `field` and `message`
 | `VENDOR_AMOUNT_ANOMALY` | medium | Total is more than 3× the vendor's own median (needs ≥ 3 prior invoices) |
 | `VENDOR_FIRST_TIME_HIGH_VALUE` | medium | First invoice from a vendor and total above ₹50,000 |
 | `VENDOR_GSTIN_CHANGED` | high | Known vendor presents a GSTIN different from every GSTIN seen before |
+| `FOREIGN_CURRENCY` | info | The invoice is not in rupees, so GSTIN/GST checks are skipped. A note only: no score change, not counted as a finding, never blocks Passed |
 
 **Risk score:** starts at 100; −25 per high, −10 per medium, −5 per low issue; floored at 0.
 **Status:** 90+ and no issues → Passed; 70–89 → Warning; below 70 → Failed. Critical findings (future date, duplicate, missing invoice no./vendor/date) can never be Passed.
@@ -120,11 +121,11 @@ pip install pytest httpx          # or: pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**231 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
+**253 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
 
 The first 57 tests were written against the original code *before* any refactoring and still pass. One of them (`test_well_formed_gstin_is_accepted`) listed the placeholder `29ABCDE1234F1Z5` as valid; it is well-formed but fails the checksum, so the test was updated when checksum validation was added.
 
-There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 231.
+There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 253.
 
 ## Evaluation
 
@@ -203,13 +204,14 @@ backend/audit_agent/
   evaluation/     fixed evaluation set and runner
   repository.py   the only module that touches MongoDB (hash-chained events)
   legacy/         original chat and database helpers, kept for the chat feature
-backend/tests/    231 tests
+backend/tests/    253 tests
 frontend/         React + Vite + Tailwind UI
 docs/screenshots/ screenshots used above (light and dark)
 ```
 
 ## Known limitations and honest notes
 
+- **Currencies are detected, not converted.** The currency (₹/INR, $/USD, €/EUR, £/GBP) is read from the document text by pattern counting and defaults to INR when unclear; amounts are shown with their own symbol. Dashboard and vendor totals add up **rupee invoices only**, and other currencies are listed beside them and never added in; there is no exchange-rate conversion. GSTIN and GST checks, the ₹1,00,000 high-value limit and the ₹50,000 first-time-vendor limit apply to INR invoices only. Other checks (arithmetic, dates, duplicates, vendor history in the same currency) still apply. Invoices stored before this field existed count as INR.
 - **Accounts are basic and data is shared.** Sign-in is email + password (Argon2id hashes only; passwords are never stored or logged) with a JWT in an httpOnly, SameSite=Lax cookie, and every route except `/api/health` needs it. **All signed-in users see the same invoices, vendors, reports and chat data: there is no per-user or per-team separation.** There are also no roles, password reset, email verification, rate limiting or account lockout, and anyone can register. The audit trail records the signed-in user's name from the server session (client-sent names are ignored). Logging out ends that account's sessions on every device. Without your own `JWT_SECRET`, sessions end when the API restarts.
 - **Per-field extraction confidence is not provided.** Neither Tesseract (via `image_to_string`) nor the Groq chat API returns a trustworthy per-field probability, so none is shown. The UI instead shows a *grounding check*: whether each extracted value can be located in the OCR text (found / not found / not extracted / entered by reviewer).
 - **Live verification (19 Dec 2026), and its limits.** Run on the development machine with the real services:

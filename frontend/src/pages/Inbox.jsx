@@ -77,7 +77,7 @@ export default function Inbox() {
                       <div className="flex items-center gap-1.5"><Link to={`/invoices/${i.id}`} className="font-semibold text-accent-text hover:underline">{i.invoice_no || i.source_filename}</Link>{i.is_sample && <SampleTag />}</div>
                       <div className="mt-0.5 max-w-[20rem] text-xs text-muted">{i.vendor || 'Unknown vendor'} · <span className="whitespace-nowrap">{i.date || 'no date'}</span></div>
                     </Td>
-                    <Td className="num whitespace-nowrap !px-3 font-medium text-heading">{money(i.total)}</Td>
+                    <Td className="num whitespace-nowrap !px-3 font-medium text-heading">{money(i.total, i.currency)}</Td>
                     <Td className="!px-3"><div className="flex flex-col items-start gap-1.5"><StatusBadge status={i.audit_status} /><RiskScore score={i.risk_score} /></div></Td>
                     <Td className="hidden !px-3 md:table-cell"><div className="flex max-w-md flex-wrap gap-1">{i.rules_fired.length ? i.rules_fired.map((r) => <RuleChip key={r} rule={r} />) : <span className="text-muted">No issues</span>}</div></Td>
                     {tab !== 'review' && <Td className="hidden !px-3 lg:table-cell"><ReviewBadge status={i.review_status} /></Td>}

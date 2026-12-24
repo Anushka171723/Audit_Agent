@@ -30,7 +30,7 @@ function BatchResult({ batch }) {
               <tr key={i.id} className="transition-colors hover:bg-accent-soft">
                 <Td><Link className="font-medium text-accent-text hover:underline" to={`/invoices/${i.id}`}>{i.invoice_no || i.source_filename}</Link> {i.is_sample && <SampleTag />}</Td>
                 <Td className="hidden sm:table-cell">{i.vendor || '-'}</Td>
-                <Td className="num">{money(i.total)}</Td>
+                <Td className="num">{money(i.total, i.currency)}</Td>
                 <Td><StatusBadge status={i.audit_status} /></Td>
                 <Td className="hidden md:table-cell"><RiskScore score={i.risk_score} /></Td>
                 <Td className="hidden lg:table-cell"><div className="flex flex-wrap gap-1">{i.rules_fired.length ? i.rules_fired.map((r) => <RuleChip key={r} rule={r} />) : <span className="text-muted">none</span>}</div></Td>

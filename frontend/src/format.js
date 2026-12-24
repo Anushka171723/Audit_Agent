@@ -3,12 +3,29 @@ const inrWhole = new Intl.NumberFormat('en-IN', { style: 'currency', currency: '
 const inrFull = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const plain = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
 
-/** Rupees with Indian commas. Whole amounts drop the .00 to keep tables calm. */
-export const money = (v) => {
+const foreignFmt = {}
+const foreign = (code) => (foreignFmt[code] ||= new Intl.NumberFormat('en-US', { style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+
+/** An amount in its own currency. Rupees use Indian commas and drop a whole .00 to keep tables calm;
+ *  dollars, euros and pounds always show two decimals with their own symbol. No currency means rupees. */
+export const money = (v, currency = 'INR') => {
   if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '-'
   const n = Number(v)
+  const code = currency || 'INR'
+  if (code !== 'INR') { try { return foreign(code).format(n) } catch { return `${code} ${n.toFixed(2)}` } }
   return Number.isInteger(n) ? inrWhole.format(n) : inrFull.format(n)
 }
+
+/** Sum invoice totals per currency, so rupees are never added to dollars. */
+export const totalsByCurrency = (items) => items.reduce((acc, i) => {
+  const code = i.currency || 'INR'
+  acc[code] = (acc[code] || 0) + (Number(i.total) || 0)
+  return acc
+}, {})
+
+/** "$11.80 (USD), €5.00 (EUR)" for every non-rupee entry of totalsByCurrency, or '' when there is none. */
+export const otherCurrencies = (byCode) => Object.entries(byCode).filter(([c]) => c !== 'INR')
+  .map(([c, t]) => `${money(t, c)} (${c})`).join(', ')
 export const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? '-' : plain.format(Number(v)))
 
 /** Re-group comma-formatted numbers inside backend-written sentences (76,700.00 -> 76,700, 145,022 -> 1,45,022).
@@ -52,6 +69,7 @@ const RULE_NAMES = {
   VENDOR_AMOUNT_ANOMALY: 'Unusual amount for this vendor',
   VENDOR_FIRST_TIME_HIGH_VALUE: 'New vendor, high value',
   VENDOR_GSTIN_CHANGED: 'Vendor GSTIN changed',
+  FOREIGN_CURRENCY: 'Foreign currency',
 }
 export const ruleName = (code) => RULE_NAMES[code] || label(String(code).toLowerCase())
 
