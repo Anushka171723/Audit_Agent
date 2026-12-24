@@ -234,6 +234,13 @@ def _build_mongo_query(question: str) -> dict:
     return query
 
 
+NO_DATA_MESSAGE = ("I don't have that in your invoice data. I can answer about invoice status, vendors, "
+                   "totals, and why an invoice was flagged.")
+
+# Only an explicit request to list invoices may return the full table.
+_LIST_REQUEST = re.compile(r"\b(all|every|list|show|display|give|view|see|get)\b[^?.!]*\binvoices?\b|\beverything\b", re.IGNORECASE)
+
+
 def _run_db_search(question: str) -> str:
     """Execute a MongoDB search and return a formatted response."""
     q = question.lower()
@@ -247,7 +254,7 @@ def _run_db_search(question: str) -> str:
         inv = get_invoice_by_number(inv_no_match.group(1).strip())
         if inv:
             return _detail(inv)
-        return f"No invoice found with number **{inv_no_match.group(1).strip()}**."
+        return NO_DATA_MESSAGE
 
     # ── Latest invoice ────────────────────────────────────────────────
     if "latest" in q or "most recent" in q or "last invoice" in q:
@@ -273,12 +280,16 @@ def _run_db_search(question: str) -> str:
 
     if vendor_match:
         results = search_invoices({"vendor": vendor_match.group(1).strip()})
+        if not results:
+            return NO_DATA_MESSAGE
         return _table(results, f"Invoices from '{vendor_match.group(1).strip()}'")
 
     if customer_match:
         cust = customer_match.group(1).strip()
         if cust.lower() not in {"vendor", "customer", "buyer", "client"}:
             results = search_invoices({"customer_name": cust})
+            if not results:
+                return NO_DATA_MESSAGE
             return _table(results, f"Invoices for customer '{cust}'")
 
     # ── Category / classification search ─────────────────────────────
@@ -306,8 +317,10 @@ def _run_db_search(question: str) -> str:
     if mongo_query and not results:
         return "No invoices matched your search."
 
-    # ── Fallback: show all ────────────────────────────────────────────
+    # ── No filter matched: list everything only when that is what was asked ──
     if not mongo_query:
+        if not _LIST_REQUEST.search(question):
+            return NO_DATA_MESSAGE  # unknown person / vendor / gibberish: never dump the full table
         results = get_all_invoices()
 
     title = "All Invoices" if not mongo_query else "Matching Invoices"

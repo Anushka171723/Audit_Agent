@@ -72,3 +72,51 @@ def test_llm_used_is_only_true_when_the_llm_answered(db, settings, monkeypatch):
     monkeypatch.setattr(legacy_chat, "_answer_current_invoice_llm", broken)
     r = c.post("/api/chat", json={"question": "why was this invoice flagged?", "invoice_id": inv["id"]}).json()
     assert r["llm_used"] is False and r["answer"].strip()
+
+
+NO_DATA = "I don't have that in your invoice data."
+
+
+def _seed(client):
+    upload(client, clean_invoice(invoice_no="K-1", vendor="Alpha Traders"))
+    upload(client, clean_invoice(invoice_no="K-2", vendor="Beta Supplies", total=5.0))
+
+
+def test_unknown_person_question_gets_the_plain_no_data_answer_and_no_table(client):
+    _seed(client)
+    body = ask(client, "Who is Ramesh?").json()
+    assert body["answer"].startswith(NO_DATA) and "|" not in body["answer"] and "K-1" not in body["answer"]
+    assert body["llm_used"] is False
+
+
+def test_unknown_vendor_question_gets_the_plain_no_data_answer(client):
+    _seed(client)
+    for q in ("Show invoices from Ramesh Traders", "invoices by Ramesh", "What did we buy for Ramesh?"):
+        a = ask(client, q).json()["answer"]
+        assert a.startswith(NO_DATA) and "|" not in a, q
+
+
+def test_unknown_invoice_number_gets_the_plain_no_data_answer(client):
+    _seed(client)
+    assert ask(client, "show invoice number ZZZ-999").json()["answer"].startswith(NO_DATA)
+
+
+def test_gibberish_question_gets_the_plain_no_data_answer(client):
+    _seed(client)
+    for q in ("asdf qwerty zxcv", "???", "blah blah 12345"):
+        a = ask(client, q).json()["answer"]
+        assert a.startswith(NO_DATA) and "|" not in a, q
+
+
+def test_known_intents_still_work(client):
+    _seed(client)
+    listing = ask(client, "show all invoices").json()["answer"]
+    assert "K-1" in listing and "K-2" in listing
+    assert "K-1" in ask(client, "invoices from Alpha Traders").json()["answer"]
+    for q in ("show failed invoices", "show warning invoices", "show passed invoices"):
+        assert not ask(client, q).json()["answer"].startswith(NO_DATA), q
+    assert "K-1" in ask(client, "show passed invoices").json()["answer"]
+    assert "Who is" not in ask(client, "tell me all about Ramesh").json()["answer"] and \
+        ask(client, "tell me all about Ramesh").json()["answer"].startswith(NO_DATA)
+    assert "Alpha Traders" in ask(client, "How many invoices per vendor?").json()["answer"]
+    assert "Total" in ask(client, "what is the total amount").json()["answer"]
