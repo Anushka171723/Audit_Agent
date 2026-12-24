@@ -59,10 +59,10 @@ export default function Vendors() {
         }))
         return (
           <div className="mb-8 space-y-8">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <StatCard icon="vendors" label="Vendors" value={num(list.length)} hint="with at least one invoice" />
-              <StatCard icon="rupee" tone="info" label="Total spend" value={money(spend)} hint="flagged duplicates not counted" className="col-span-2 lg:col-span-1" />
-              <StatCard icon="warning" tone={flagged ? 'warn' : 'ok'} label="Anomalies" value={num(flagged)} hint={flagged ? 'invoices flagged against vendor history' : 'nothing unusual'} className="col-span-2 lg:col-span-1" />
+              <StatCard icon="rupee" tone="info" label="Total spend" value={money(spend)} hint="flagged duplicates not counted" />
+              <StatCard icon="warning" tone={flagged ? 'warn' : 'ok'} label="Anomalies" value={num(flagged)} hint={flagged ? 'invoices flagged against vendor history' : 'nothing unusual'} />
             </div>
             {rows.length > 0 && (
               <Card title="Spend per vendor" action={<span className="hidden items-center gap-3 text-xs text-muted sm:flex"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--c-chart-1)' }} />No flags</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--c-chart-3)' }} />Has anomaly flags</span></span>}>

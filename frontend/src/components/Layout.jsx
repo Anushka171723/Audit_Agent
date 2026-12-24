@@ -69,7 +69,7 @@ function StatusPill({ health, className = '', dotOnly = false, side = 'top' }) {
 function Avatar({ name, className = '' }) {
   const initial = (name || '').trim().charAt(0).toUpperCase()
   return (
-    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-sm font-bold text-[#0B1A29] ${className}`} aria-hidden="true">
+    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-sm font-bold text-[#16131A] ${className}`} aria-hidden="true">
       {initial || <Icon name="user" className="h-4 w-4" />}
     </span>
   )
@@ -132,7 +132,7 @@ export default function Layout() {
                           {collapsed && to === '/inbox' && queue > 0 && <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-sidebar-accent ring-2 ring-sidebar" />}
                         </span>
                         {!collapsed && <span className="flex-1">{text}</span>}
-                        {!collapsed && to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-2 py-0.5 text-[11px] font-semibold text-[#0B1A29]">{queue}</span>}
+                        {!collapsed && to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-2 py-0.5 text-[11px] font-semibold text-[#16131A]">{queue}</span>}
                         {collapsed && (
                           <span role="tooltip" className="pointer-events-none absolute left-full z-40 ml-3 whitespace-nowrap rounded-md bg-card px-2.5 py-1 text-xs font-medium text-heading opacity-0 shadow-lg ring-1 ring-line transition-opacity group-hover:opacity-100">
                             {text}{to === '/inbox' && queue > 0 ? ` (${queue})` : ''}
@@ -200,7 +200,7 @@ export default function Layout() {
           {NAV.map(({ to, short, icon }) => (
             <NavLink key={to} to={to} end={to === '/'} aria-label={short} className={({ isActive }) => `flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${isActive ? 'bg-sidebar-active text-white' : 'text-sidebar-text'}`}>
               <Icon name={icon} className="h-4 w-4" />{short}
-              {to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-1.5 text-[10px] font-semibold text-[#0B1A29]">{queue}</span>}
+              {to === '/inbox' && queue > 0 && <span className="num rounded-full bg-sidebar-accent px-1.5 text-[10px] font-semibold text-[#16131A]">{queue}</span>}
             </NavLink>
           ))}
         </nav>

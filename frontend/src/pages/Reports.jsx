@@ -110,19 +110,37 @@ export default function Reports() {
           {batches.loading ? <div className="px-4"><Spinner /></div> : batches.error ? <div className="p-4"><ErrorBox message={batches.error} /></div> : batches.data.items.length === 0 ? (
             <Empty icon="reports" title="No batches yet" action={<Link to="/upload"><Button>Start a batch</Button></Link>}>Upload several invoices at once to get a combined report.</Empty>
           ) : (
-            <div className="overflow-x-auto"><table className="min-w-full divide-y divide-line">
-              <thead className="bg-subtle"><tr><Th>Batch</Th><Th className="hidden sm:table-cell">Created</Th><Th>Passed</Th><Th>Warn</Th><Th>Failed</Th><Th className="hidden sm:table-cell">Errors</Th><Th>Report</Th></tr></thead>
+            <>
+            <ul className="divide-y divide-line md:hidden">
+              {batches.data.items.map((b) => (
+                <li key={b.id} className="px-4 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0"><div className="break-words font-semibold text-heading">{b.name}</div><div className="mt-0.5 text-xs text-muted">{dateTime(b.created_at)}{b.is_sample && ' · Sample'}</div></div>
+                    <a className="shrink-0 text-sm font-semibold text-accent-text" href={csvUrl.batch(b.id)}>CSV</a>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium">
+                    <span className="rounded-full bg-ok-soft px-2.5 py-1 text-ok-text ring-1 ring-inset ring-ok/30"><b className="num">{b.counts.passed}</b> Passed</span>
+                    <span className="rounded-full bg-warn-soft px-2.5 py-1 text-warn-text ring-1 ring-inset ring-warn/30"><b className="num">{b.counts.warning}</b> Warning</span>
+                    <span className="rounded-full bg-bad-soft px-2.5 py-1 text-bad-text ring-1 ring-inset ring-bad/30"><b className="num">{b.counts.failed}</b> Failed</span>
+                    {(b.counts.error > 0 || b.counts.rejected > 0) && <span className="rounded-full bg-subtle px-2.5 py-1 text-body ring-1 ring-inset ring-line"><b className="num">{(b.counts.error || 0) + (b.counts.rejected || 0)}</b> Not processed</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block"><table className="min-w-full divide-y divide-line">
+              <thead className="bg-subtle"><tr><Th>Batch</Th><Th>Created</Th><Th>Passed</Th><Th>Warn</Th><Th>Failed</Th><Th>Errors</Th><Th>Report</Th></tr></thead>
               <tbody className="divide-y divide-line">
                 {batches.data.items.map((b) => (
                   <tr key={b.id} className="hover:bg-subtle">
                     <Td className="font-medium text-heading">{b.name}{b.is_sample && <span className="ml-2 rounded-full bg-card px-1.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-line">Sample</span>}</Td>
-                    <Td className="hidden text-muted sm:table-cell">{dateTime(b.created_at)}</Td>
-                    <Td className="num">{b.counts.passed}</Td><Td className="num">{b.counts.warning}</Td><Td className="num">{b.counts.failed}</Td><Td className="num hidden sm:table-cell">{b.counts.error}</Td>
+                    <Td className="text-muted">{dateTime(b.created_at)}</Td>
+                    <Td className="num">{b.counts.passed}</Td><Td className="num">{b.counts.warning}</Td><Td className="num">{b.counts.failed}</Td><Td className="num">{b.counts.error}</Td>
                     <Td><a className="font-medium text-accent-text hover:text-accent-hover" href={csvUrl.batch(b.id)}>CSV</a></Td>
                   </tr>
                 ))}
               </tbody>
             </table></div>
+            </>
           )}
         </Card>
       </div>

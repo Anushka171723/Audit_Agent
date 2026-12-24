@@ -62,15 +62,15 @@ const TRUST = ['People stay in control', 'Every action is logged', 'Rules decide
 function Hero() {
   return (
     <section className="hero relative overflow-hidden rounded-3xl px-6 py-10 shadow-lift md:px-12 md:py-14">
-      <p className="text-sm font-semibold uppercase tracking-widest text-[#7FE3E0]">Invoice audit</p>
+      <p className="text-sm font-semibold uppercase tracking-widest text-[#FFB3CF]">Invoice audit</p>
       <h2 className="mt-3 max-w-2xl text-3xl font-bold leading-tight tracking-tight md:text-5xl">Check every invoice. Keep people in charge.</h2>
       <p className="hero-muted mt-4 max-w-xl text-base md:text-lg">Upload an invoice and see in seconds what looks wrong and why.</p>
       <ul className="mt-6 flex flex-wrap gap-2.5">
         {TRUST.map((t) => (
-          <li key={t} className="hero-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium"><Icon name="tick" className="h-3.5 w-3.5 text-[#7FE3E0]" />{t}</li>
+          <li key={t} className="hero-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium"><Icon name="tick" className="h-3.5 w-3.5 text-[#FFB3CF]" />{t}</li>
         ))}
       </ul>
-      <Link to="/upload" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-semibold text-[#0F2A43] shadow-md transition hover:-translate-y-px hover:shadow-lg focus-visible:outline-white">
+      <Link to="/upload" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-semibold text-[#16131A] shadow-md transition hover:-translate-y-px hover:shadow-lg focus-visible:outline-white">
         <Icon name="upload" className="h-5 w-5" />Upload invoice
       </Link>
     </section>

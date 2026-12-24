@@ -41,8 +41,8 @@ export function LogoMark({ className = 'h-8 w-8' }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
       <rect width="32" height="32" rx="8" className="fill-sidebar-accent" />
-      <path d="M10 8.5h8l4 4V23a1.5 1.5 0 01-1.5 1.5h-10A1.5 1.5 0 019 23V10a1.5 1.5 0 011-1.5z" fill="none" stroke="#0F2A43" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M12.5 17l2.2 2.2L19 14.8" fill="none" stroke="#0F2A43" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M10 8.5h8l4 4V23a1.5 1.5 0 01-1.5 1.5h-10A1.5 1.5 0 019 23V10a1.5 1.5 0 011-1.5z" fill="none" stroke="#16131A" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M12.5 17l2.2 2.2L19 14.8" fill="none" stroke="#16131A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }

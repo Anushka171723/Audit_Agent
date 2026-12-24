@@ -152,7 +152,7 @@ export function StatCard({ icon, label: text, value, hint, tone = 'accent', to, 
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}><Icon name={icon} className="h-5 w-5" /></span>
       </div>
       <div className="num mt-4 truncate text-4xl font-bold tracking-tight text-heading">{value}</div>
-      {hint && <div className="mt-1.5 truncate text-sm text-muted">{hint}</div>}
+      {hint && <div className="mt-1.5 text-sm text-muted">{hint}</div>}
     </>
   )
   const base = `block min-w-0 rounded-2xl border border-line bg-card p-5 shadow-card ${className}`
