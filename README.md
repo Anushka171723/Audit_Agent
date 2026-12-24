@@ -113,6 +113,13 @@ Start the backend and frontend as above, open <http://localhost:5173>, and click
 
 `data/invoice.jpg` is the original project's generic template invoice (placeholder company, PST/GST lines, no GSTIN). It is a handy file to upload once Tesseract is installed; expect missing-GSTIN findings. It was not part of the live verification below.
 
+## Deployment (Render, one free web service)
+
+`render.yaml` + `render-build.sh` deploy the backend and the built frontend as **one** service, so the login cookie is same-origin. Exact steps and the environment names to set are in **[DEPLOY.md](DEPLOY.md)**. In short: set `MONGODB_URI` and `GROQ_API_KEY` in the Render dashboard (Render generates `JWT_SECRET`, `COOKIE_SECURE=true` is in the blueprint); the service refuses to start in production if one of `MONGODB_URI`, `GROQ_API_KEY`, `JWT_SECRET`, `COOKIE_SECURE` is missing, and its message names the variable, never the value. `GET /health` is public and returns `{"status","database","ocr"}` with no secrets. Locally nothing changes: Vite on :5173 and the API on :8000.
+
+- **OCR on free Render:** the free Python environment has no Tesseract and cannot install it without Docker. There, text PDFs and the sample data work; photos and scanned PDFs get the message "OCR is unavailable on this deployment ... Upload a PDF that contains selectable text instead." (`/health` shows `"ocr": "no"`).
+- **Demo login for reviewers:** there is no built-in account and no default password. The owner creates one on their own computer with `python -m audit_agent.seed_demo` (needs `DEMO_EMAIL`, `DEMO_PASSWORD`, `MONGODB_URI` in the environment; it also loads the sample invoices once) and shares the credentials privately. Reviewers can also simply register their own account on the login page.
+
 ## Tests
 
 ```bash
@@ -121,11 +128,11 @@ pip install pytest httpx          # or: pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**253 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
+**285 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
 
 The first 57 tests were written against the original code *before* any refactoring and still pass. One of them (`test_well_formed_gstin_is_accepted`) listed the placeholder `29ABCDE1234F1Z5` as valid; it is well-formed but fails the checksum, so the test was updated when checksum validation was added.
 
-There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 253.
+There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 285.
 
 ## Evaluation
 
@@ -203,9 +210,11 @@ backend/audit_agent/
   extraction/     ocr.py, parser.py (rule parser + Groq prompt), llm.py (retry), evidence.py
   evaluation/     fixed evaluation set and runner
   repository.py   the only module that touches MongoDB (hash-chained events)
+  seed_demo.py    manual demo-account + sample-data seed (no default password)
   legacy/         original chat and database helpers, kept for the chat feature
-backend/tests/    253 tests
+backend/tests/    285 tests
 frontend/         React + Vite + Tailwind UI
+render.yaml, render-build.sh, DEPLOY.md   Render deployment (one free web service)
 docs/screenshots/ screenshots used above (light and dark)
 ```
 
