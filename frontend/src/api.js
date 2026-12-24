@@ -1,8 +1,5 @@
 const BASE = import.meta.env.VITE_API_URL || ''
 
-export const getReviewer = () => localStorage.getItem('reviewer') || ''
-export const setReviewer = (name) => localStorage.setItem('reviewer', name.trim())
-
 /** An API failure. `status` is the HTTP status, or 0 when the server could not be reached. */
 export class ApiError extends Error {
   constructor(message, status) {
@@ -13,8 +10,6 @@ export class ApiError extends Error {
 
 async function request(path, { method = 'GET', body, form } = {}) {
   const headers = {}
-  const reviewer = getReviewer()
-  if (reviewer) headers['X-Reviewer'] = reviewer
   let payload
   if (form) payload = form
   else if (body !== undefined) {
@@ -33,6 +28,8 @@ async function request(path, { method = 'GET', body, form } = {}) {
       const data = await res.json()
       detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)
     } catch { /* non-JSON error body */ }
+    // A session that ended (or never existed): tell the app so it can show the login page.
+    if (res.status === 401 && !path.startsWith('/api/auth/')) window.dispatchEvent(new Event('auth:expired'))
     throw new ApiError(detail, res.status)
   }
   return res.json()
@@ -46,6 +43,10 @@ const qs = (params = {}) => {
 }
 
 export const api = {
+  me: () => request('/api/auth/me'),
+  login: (email, password) => request('/api/auth/login', { method: 'POST', body: { email, password } }),
+  register: (name, email, password) => request('/api/auth/register', { method: 'POST', body: { name, email, password } }),
+  logout: () => request('/api/auth/logout', { method: 'POST' }),
   health: () => request('/api/health'),
   rules: () => request('/api/rules'),
   invoices: (params) => request(`/api/invoices${qs(params)}`),

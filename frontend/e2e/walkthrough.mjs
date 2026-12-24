@@ -16,6 +16,21 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))
 page.on('console', (m) => m.type() === 'error' && errors.push('console: ' + m.text()))
 const log = (...a) => console.log(...a)
 
+// accounts: a logged-out visitor lands on the login page; register through the UI (throwaway account, random password)
+import { randomUUID } from 'node:crypto'
+const account = { name: 'E2E Reviewer', email: `e2e-${Date.now()}@example.test`, password: randomUUID() }
+await page.goto('http://localhost:5173/')
+await page.waitForURL(/\/login$/)
+log('logged-out visitor redirected to login')
+await page.getByRole('link', { name: 'Create an account' }).click()
+await page.getByLabel('Name').fill(account.name)
+await page.getByLabel('Email').fill(account.email)
+await page.getByLabel('Password').fill(account.password)
+await page.getByRole('button', { name: 'Create account' }).click()
+await page.waitForURL((u) => u.pathname === '/')
+await page.getByRole('heading', { level: 1, name: /Check every invoice/ }).waitFor()
+log('registered and logged in as', account.name)
+
 // dashboard: empty state first, then load the sample data from it
 await page.goto('http://localhost:5173/')
 await page.getByText('Audit your first invoice').waitFor()
@@ -87,8 +102,23 @@ log('eval card:', evalCard)
 if (evalCard !== '29/32') { console.error('EVAL MISMATCH', evalCard); process.exitCode = 1 }
 await shot('08-reports', { fullPage: true })
 
+// the audit trail carries the logged-in name, then logging out closes the app again
+await page.goto('http://localhost:5173/history')
+await page.locator('tbody tr').first().waitFor()
+const historyText = await page.locator('tbody').innerText()
+if (!historyText.includes(account.name)) { console.error('HISTORY DOES NOT SHOW THE SESSION NAME'); process.exitCode = 1 }
+log('history shows the session name:', historyText.includes(account.name))
+await page.getByRole('button', { name: 'Log out' }).first().click()
+await page.waitForURL(/\/login$/)
+await page.goto('http://localhost:5173/inbox')
+await page.waitForURL(/\/login$/)
+log('after logout the app redirects to login')
+
 log('JS errors:', JSON.stringify(errors))
-// one 422 is expected: the empty-note rejection above
-const unexpected = errors.filter((e) => !e.includes('422'))
+// Expected: one 422 (the empty-note rejection above) and a few 401s, which are the deliberate logged-out
+// probes (the session check on first load, and the redirects after logging out). More than that is a bug.
+const unauthorised = errors.filter((e) => e.includes('401'))
+if (unauthorised.length > 5) { console.error('TOO MANY 401s (a request went out without a session):', unauthorised.length); process.exitCode = 1 }
+const unexpected = errors.filter((e) => !e.includes('422') && !e.includes('401'))
 if (unexpected.length) { console.error('UNEXPECTED JS ERRORS', unexpected); process.exitCode = 1 }
 await browser.close()

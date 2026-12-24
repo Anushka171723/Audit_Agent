@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { api, getReviewer, setReviewer } from '../api'
+import { api } from '../api'
+import { useAuth } from './authContext'
 import Icon, { LogoMark } from './Icon'
 import { useTheme } from '../theme'
 
@@ -79,7 +80,7 @@ const BOTTOM = ['/', '/upload', '/inbox', '/vendors']
 const MORE = ['/history', '/reports', '/chat']
 
 /** Mobile bottom navigation: four main destinations and a "More" sheet for the rest, so no item is ever cut off. */
-function MobileNav({ queue }) {
+function MobileNav({ queue, user, onLogout }) {
   const [more, setMore] = useState(false)
   const { pathname } = useLocation()
   const sheet = useRef(null)
@@ -95,12 +96,19 @@ function MobileNav({ queue }) {
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-sidebar pb-[env(safe-area-inset-bottom)] md:hidden">
       {more && (
-        <div ref={sheet} id="more-sheet" role="menu" className="absolute bottom-full right-2 mb-2 w-56 overflow-hidden rounded-2xl bg-card p-1.5 shadow-lift ring-1 ring-line">
+        <div ref={sheet} id="more-sheet" role="menu" className="absolute bottom-full right-2 mb-2 w-60 overflow-hidden rounded-2xl bg-card p-1.5 shadow-lift ring-1 ring-line">
           {NAV.filter((n) => MORE.includes(n.to)).map(({ to, text, icon }) => (
             <NavLink key={to} to={to} role="menuitem" onClick={() => setMore(false)} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium ${isActive ? 'bg-accent-soft text-accent-text' : 'text-heading hover:bg-subtle'}`}>
               <Icon name={icon} className="h-5 w-5" />{text}
             </NavLink>
           ))}
+          <div className="mt-1 flex items-center gap-3 border-t border-line px-3 pb-2 pt-3">
+            <Avatar name={user?.name} />
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-heading">{user?.name}</div><div className="truncate text-xs text-muted">{user?.email}</div></div>
+          </div>
+          <button type="button" role="menuitem" onClick={onLogout} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-heading hover:bg-subtle">
+            <Icon name="logout" className="h-5 w-5" />Log out
+          </button>
         </div>
       )}
       <div className="flex">
@@ -129,10 +137,10 @@ function MobileNav({ queue }) {
 export default function Layout() {
   const [health, setHealth] = useState(null)
   const [queue, setQueue] = useState(null)
-  const [reviewer, setName] = useState(getReviewer())
+  const { user, logout } = useAuth()
+  const reviewer = user?.name || ''
   const [theme, toggleTheme] = useTheme()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1')
-  const nameInput = useRef(null)
 
   useEffect(() => { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0') }, [collapsed])
   useEffect(() => {
@@ -148,7 +156,7 @@ export default function Layout() {
       isActive ? 'bg-sidebar-active text-sidebar-active-text' : 'text-sidebar-text hover:bg-white/5 hover:text-white'
     }`
 
-  const editName = () => { setCollapsed(false); setTimeout(() => nameInput.current?.focus(), 50) }
+  const signOut = () => logout().catch(() => {})
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -212,7 +220,8 @@ export default function Layout() {
                 <button type="button" onClick={() => setCollapsed(false)} aria-label="Expand sidebar" title="Expand sidebar" className={iconBtn}><Icon name="expand" className="h-4 w-4" /></button>
                 <ThemeToggle theme={theme} onToggle={toggleTheme} />
                 <StatusPill health={health} dotOnly side="right" />
-                <button type="button" onClick={editName} aria-label="Edit your name" title={reviewer ? `Reviewing as ${reviewer}` : 'Add your name'}><Avatar name={reviewer} /></button>
+                <span title={`Logged in as ${reviewer}`}><Avatar name={reviewer} /></span>
+                <button type="button" onClick={signOut} aria-label="Log out" title="Log out" className={iconBtn}><Icon name="logout" className="h-4 w-4" /></button>
               </>
             ) : (
               <>
@@ -223,16 +232,13 @@ export default function Layout() {
                     <button type="button" onClick={() => setCollapsed(true)} aria-label="Collapse sidebar" title="Collapse sidebar" className={iconBtn}><Icon name="collapse" className="h-4 w-4" /></button>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2 ring-1 ring-inset ring-white/10 focus-within:ring-2 focus-within:ring-sidebar-accent">
+                <div className="flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2 ring-1 ring-inset ring-white/10">
                   <Avatar name={reviewer} />
                   <div className="min-w-0 flex-1">
-                    <label htmlFor="reviewer" className="block text-[11px] leading-none text-sidebar-text/70">Reviewing as</label>
-                    <input
-                      id="reviewer" ref={nameInput} value={reviewer} placeholder="Add your name" title="Recorded in the audit trail. This app has no login."
-                      onChange={(e) => { setName(e.target.value); setReviewer(e.target.value) }}
-                      className="mt-1 w-full truncate border-0 !bg-transparent p-0 text-sm font-medium !text-white placeholder:!text-sidebar-text/50 focus:outline-none"
-                    />
+                    <div className="text-[11px] leading-none text-sidebar-text/70">Logged in as</div>
+                    <div className="mt-1 truncate text-sm font-medium text-white" title={user?.email}>{reviewer}</div>
                   </div>
+                  <button type="button" onClick={signOut} aria-label="Log out" title="Log out" className={iconBtn}><Icon name="logout" className="h-4 w-4" /></button>
                 </div>
               </>
             )}
@@ -251,7 +257,7 @@ export default function Layout() {
         </div>
       </header>
 
-      <MobileNav queue={queue} />
+      <MobileNav queue={queue} user={user} onLogout={signOut} />
 
       <div className="min-w-0 flex-1">
         {health?.offline && (
