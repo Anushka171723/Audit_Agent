@@ -101,8 +101,8 @@ export default function Reports() {
   return (
     <>
       <PageHeader title="Reports & evaluation" subtitle="Download exception reports and see how well the rules catch problems.">
-        <a className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover" href={csvUrl.exceptions(false)}><Icon name="download" className="h-4 w-4" />All exceptions (CSV)</a>
-        <a className="inline-flex items-center gap-1.5 rounded-md bg-card px-3 py-1.5 text-sm font-medium text-body ring-1 ring-inset ring-line transition-colors hover:bg-subtle" href={csvUrl.exceptions(true)}><Icon name="download" className="h-4 w-4" />Awaiting review only</a>
+        <a className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent shadow-sm transition-colors hover:bg-accent-hover" href={csvUrl.exceptions(false)}><Icon name="download" className="h-4 w-4" />All exceptions (CSV)</a>
+        <a className="inline-flex items-center gap-1.5 rounded-lg bg-card px-4 py-2 text-sm font-semibold text-body ring-1 ring-inset ring-line transition-colors hover:bg-subtle" href={csvUrl.exceptions(true)}><Icon name="download" className="h-4 w-4" />Awaiting review only</a>
       </PageHeader>
       <div className="space-y-8">
         <Evaluation />

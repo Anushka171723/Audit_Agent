@@ -29,6 +29,8 @@ const FIELDS = [
   ['amount', 'Amount (before tax)', true], ['discount', 'Discount', true], ['tax', 'Tax', true], ['total', 'Total', true],
 ]
 
+const EDGE = { high: 'border-l-bad', medium: 'border-l-warn', low: 'border-l-muted' }
+
 function Timeline({ events, chain }) {
   return (
     <Card
@@ -39,10 +41,11 @@ function Timeline({ events, chain }) {
         </span>
       )}
     >
-      <ol className="relative space-y-6 border-l border-line pl-5">
-        {events.map((e) => (
-          <li key={e.id} className="relative">
-            <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-card ${EVENT_DOT[e.action] || 'bg-muted'}`} />
+      <ol className="relative space-y-5 border-l-2 border-line pl-6">
+        {events.map((e, n) => (
+          <li key={e.id} className="relative rounded-xl border border-line bg-subtle/40 p-4">
+            <span className={`absolute -left-[33px] top-5 h-3.5 w-3.5 rounded-full ring-4 ring-card ${EVENT_DOT[e.action] || 'bg-muted'}`} />
+            <div className="num mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Entry {n + 1}{e.hash ? ` · ${String(e.hash).slice(0, 8)}` : ''}</div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="text-sm font-medium text-heading">{EVENT_TEXT[e.action] || label(e.action)}</span>
               <span className="text-xs text-muted">{dateTime(e.timestamp)}</span>
@@ -180,15 +183,18 @@ export default function InvoiceDetail() {
         )}
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="space-y-6 lg:col-span-3">
+      <div className="grid gap-8 lg:grid-cols-5">
+        <div className="space-y-8 lg:col-span-3">
           <Card title={`Findings (${i.issue_count})`}>
             {i.issues.length === 0 ? <p className="text-sm text-ok-text">No rule fired. Every deterministic check passed.</p> : (
-              <ul className="divide-y divide-line">
+              <ul className="space-y-3">
                 {i.issues.map((x, n) => (
-                  <li key={n} className="flex items-start gap-3 py-3">
-                    <span className={`mt-0.5 w-14 shrink-0 text-xs font-semibold uppercase ${SEVERITY[x.severity]}`}>{x.severity}</span>
-                    <div className="min-w-0"><RuleChip rule={x.rule} /><p className="mt-1 break-words text-sm text-body">{indianise(x.message)}</p></div>
+                  <li key={n} className={`rounded-xl border border-line border-l-4 bg-subtle/50 p-4 ${EDGE[x.severity] || 'border-l-line'}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <RuleChip rule={x.rule} />
+                      <span className={`text-xs font-semibold uppercase tracking-wide ${SEVERITY[x.severity]}`}>{x.severity}</span>
+                    </div>
+                    <p className="mt-2 break-words text-base text-heading">{indianise(x.message)}</p>
                   </li>
                 ))}
               </ul>
@@ -235,7 +241,7 @@ export default function InvoiceDetail() {
           <AskBox id={i.id} />
         </div>
 
-        <div className="space-y-6 lg:col-span-2">
+        <div className="space-y-8 lg:col-span-2">
           <Timeline events={i.events} chain={i.event_chain} />
         </div>
       </div>

@@ -143,3 +143,11 @@
 .row-link { cursor: pointer; transition: background-color 120ms ease, box-shadow 120ms ease; }
 .row-link:hover { background-color: var(--c-accent-soft); box-shadow: inset 3px 0 0 var(--c-accent); }
 @media (prefers-reduced-motion: reduce) { .lift:hover { transform: none; } }
+
+/* Hero areas: the only place gradients are used. Always dark navy to teal, so white text is safe in both themes. */
+.hero { background: radial-gradient(120% 140% at 100% 0%, rgb(42 183 180 / 0.35) 0%, transparent 55%), linear-gradient(135deg, #0F2A43 0%, #12405A 60%, #0E5F63 100%); color: #fff; }
+.hero-muted { color: #D5E1EC; }
+.hero-chip { background: rgb(255 255 255 / 0.10); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); color: #fff; }
+.step-card { transition: transform 150ms ease, box-shadow 150ms ease; }
+.step-card:hover { transform: translateY(-2px); box-shadow: var(--sh-lift); }
+@media (prefers-reduced-motion: reduce) { .step-card:hover { transform: none; } }

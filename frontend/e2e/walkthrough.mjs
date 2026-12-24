@@ -73,7 +73,7 @@ await shot('05-after-correction', { fullPage: true })
 // vendors / history / reports
 await page.goto('http://localhost:5173/vendors')
 await page.getByText('Anomaly flags').waitFor()
-await page.getByText('Meridian Office Supplies Pvt Ltd').last().click()
+await page.getByRole('button', { name: 'Meridian Office Supplies Pvt Ltd' }).click()
 await page.getByText('GSTIN history').waitFor()
 await shot('06-vendors', { fullPage: true })
 await page.goto('http://localhost:5173/history')

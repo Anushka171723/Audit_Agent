@@ -58,7 +58,7 @@ export default function Vendors() {
           hint: `${v.vendor}: ${money(v.total_spend)} across ${v.invoice_count} invoice(s)${v.anomaly_flags ? `, ${v.anomaly_flags} flag(s)` : ''}`,
         }))
         return (
-          <div className="mb-6 space-y-6">
+          <div className="mb-8 space-y-8">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
               <StatCard icon="vendors" label="Vendors" value={num(list.length)} hint="with at least one invoice" />
               <StatCard icon="rupee" tone="info" label="Total spend" value={money(spend)} hint="flagged duplicates not counted" className="col-span-2 lg:col-span-1" />
