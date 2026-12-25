@@ -10,8 +10,6 @@ Upload invoices (PDF or image), extract their fields, run them through **determi
 > The demo runs on a free Render instance, so it sleeps when idle and the first load can take about 50 seconds. OCR is unavailable on the hosted demo: text PDFs and the built-in sample data work, photos and scanned files do not.
 > To try it, register your own account on the login page, or ask the owner for demo credentials (they are not published here).
 
-![Dashboard](docs/screenshots/dashboard.png)
-
 ## What it does
 
 | Area | What you get |
@@ -167,41 +165,11 @@ There is also an optional browser walkthrough (`cd frontend && npm run e2e`, nee
 
 **What this does not show:** these cases were written for this project and measure the deterministic rules, not accuracy on real-world invoices. The OCR engine (Tesseract) and the LLM are not exercised by the evaluation set.
 
-## Screenshots
+## Design and layout
 
-Captured from the running app in sample mode (all data is synthetic).
+The theme is Ink + Magenta on a warm cream background (magenta is the brand accent only; Passed, Warning and Failed keep green, amber and red). Light is the default; the sun/moon button in the top bar switches to dark mode and the choice is remembered in the browser. Rule codes (for example `DUPLICATE_INVOICE`) are shown in plain language ("Duplicate invoice") with the code kept in a tooltip, and rupee amounts use Indian digit grouping.
 
-| | |
-|---|---|
-| ![Upload and sample mode](docs/screenshots/upload-and-sample-mode.png) | ![Invoice detail](docs/screenshots/invoice-detail.png) |
-| ![Vendor intelligence](docs/screenshots/vendor-intelligence.png) | ![Reports and evaluation](docs/screenshots/reports-and-evaluation.png) |
-
-The theme is Ink + Magenta on a warm cream background (magenta is the brand accent only; Passed, Warning and Failed keep green, amber and red). Light is the default; the sun/moon button in the top bar switches to dark mode and the choice is remembered in the browser. The sidebar collapses to icons. Rule codes (for example `DUPLICATE_INVOICE`) are shown in plain language ("Duplicate invoice") with the code kept in a tooltip, and rupee amounts use Indian digit grouping.
-
-| | |
-|---|---|
-| ![Dashboard, dark mode](docs/screenshots/dashboard-dark.png) | ![Review queue, dark mode](docs/screenshots/review-queue-dark.png) |
-| ![Invoice detail, dark mode](docs/screenshots/invoice-detail-dark.png) | |
-
-Sign-in and sign-up (light and dark), and the phone navigation with the account menu and the invoice detail at 375px:
-
-| | |
-|---|---|
-| ![Login](docs/screenshots/login.png) | ![Register, dark mode](docs/screenshots/register-dark.png) |
-
-<img src="docs/screenshots/mobile-login.png" alt="Login on mobile" width="180"> <img src="docs/screenshots/mobile-nav-more-dark.png" alt="Mobile More menu with name and Log out, dark" width="180"> <img src="docs/screenshots/mobile-invoice-detail.png" alt="Invoice detail on mobile" width="180"> <img src="docs/screenshots/mobile-invoice-detail-dark.png" alt="Invoice detail on mobile, dark" width="180">
-
-Review actions on the invoice page (each with a one-line explanation), on desktop and on a phone, light and dark:
-
-| | |
-|---|---|
-| ![Review actions](docs/screenshots/review-actions.png) | ![Review actions, dark mode](docs/screenshots/review-actions-dark.png) |
-
-<img src="docs/screenshots/mobile-review-actions.png" alt="Review actions on mobile, light" width="180"> <img src="docs/screenshots/mobile-review-actions-dark.png" alt="Review actions on mobile, dark" width="180"> <img src="docs/screenshots/mobile-fix-reading-error.png" alt="Fix a reading error form on mobile, light" width="180"> <img src="docs/screenshots/correction-requested.png" alt="Invoice waiting for the vendor's reissue" width="180">
-
-The layout is responsive; on desktop and tablet the navigation is a sticky top bar (the last three items fold into a More menu below 1024px), and on a phone it becomes a bottom bar with a More sheet (light and dark):
-
-<img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on mobile, light" width="200"> <img src="docs/screenshots/mobile-dashboard-dark.png" alt="Dashboard on mobile, dark" width="200"> <img src="docs/screenshots/mobile-review-queue.png" alt="Review queue on mobile, light" width="200"> <img src="docs/screenshots/mobile-review-queue-dark.png" alt="Review queue on mobile, dark" width="200">
+The layout is responsive; on desktop and tablet the navigation is a sticky top bar (the last three items fold into a More menu below 1024px), and on a phone it becomes a bottom bar with a More sheet.
 
 ## API
 
@@ -240,7 +208,7 @@ backend/audit_agent/
 backend/tests/    312 tests
 frontend/         React + Vite + Tailwind UI
 render.yaml, render-build.sh, DEPLOY.md   Render deployment (one free web service)
-docs/screenshots/ screenshots used above (light and dark)
+docs/screenshots/ UI screenshot files, kept for reference (not embedded in this README)
 ```
 
 ## Known limitations and honest notes
