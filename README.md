@@ -1,6 +1,6 @@
 # AI Invoice Audit Agent
 
-Upload invoices (PDF or image), extract their fields, run them through **deterministic audit rules**, score the risk, and route each one to **Passed / Warning / Failed**. Warning and Failed invoices wait in a **review queue** until a human approves, rejects, or requests a correction, and every action is written to a tamper-evident audit trail.
+Upload invoices (PDF or image), extract their fields, run them through **deterministic audit rules**, score the risk, and route each one to **Passed / Warning / Failed**. Warning and Failed invoices wait in a **review queue** until a human decides (approve anyway with a reason, reject, or ask the vendor to reissue), and every action is written to a tamper-evident audit trail.
 
 > **Core principle: deterministic code decides validity; the LLM only extracts and explains.**
 > GST and financial checks, duplicate detection, vendor anomaly rules and risk scoring are plain, tested Python. The language model never decides whether an invoice is valid, and every finding names the exact rule that fired.
@@ -19,9 +19,9 @@ Upload invoices (PDF or image), extract their fields, run them through **determi
 | **Audit pipeline** | OCR (Tesseract) → field extraction (Groq LLM, with bounded retry on malformed output, falling back to a rule-based parser) → deterministic checks → risk score → route to Passed / Warning / Failed |
 | **Document-type gate** | After OCR and before any rule, a deterministic signal count (invoice/bill wording, invoice number, GSTIN, seller, total, tax, date, currency) rejects files that don't look like an invoice: a plain-language 422 at upload, nothing saved, queued or counted; in a batch the file is reported as rejected and the rest still process. Partial invoices pass and the rules explain the gaps. |
 | **Dashboard** | The landing page: total invoices, Passed / Warning / Failed counts, total amount audited, an outcome donut and recent activity, so the state of your invoices reads at a glance |
-| **Review queue** | Passed / Warning / Failed inbox. A reviewer can **Approve, Reject, or Request correction** with a note. Warning/Failed invoices stay "awaiting review" until someone acts |
+| **Review queue** | Passed / Warning / Failed inbox. A reviewer can **Approve anyway** (a written reason is required), **Reject** (note required) or **Ask the vendor to reissue** (note required). Warning/Failed invoices stay "awaiting review" until someone acts; an invoice waiting for the vendor leaves the queue but stays visible with its status |
 | **Audit trail** | Every audit, decision and field correction is stored as an append-only event (who, when, previous status, new status, note), shown as a timeline on the invoice |
-| **Corrections** | Fix extracted fields by hand; all checks re-run and the correction (before/after values, old/new score) is recorded |
+| **Fix a reading error** | Correct a value the scan misread. It needs the one allowed reason ("OCR/extraction misread — matches original document"), a note and a tick on "I checked this against the original invoice document". All checks re-run; reason, confirmation, reviewer, old → new values and old/new score are recorded |
 | **Vendor intelligence** | Spend-per-vendor chart, anomaly flags in one plain line each, and per-vendor profiles (invoice count, spend, average/median, GSTIN history, past issues) and three anomaly rules |
 | **GSTIN validation** | Format **and** the mod-36 checksum digit |
 | **Batch audit** | Upload many invoices at once and download one consolidated exception report (CSV) |
@@ -46,7 +46,19 @@ React (Vite + Tailwind)  ──/api──▶  FastAPI  ──▶  service layer 
 - `prepare` gathers context: validity gate, duplicate lookup, vendor history, per-field evidence.
 - `checks` runs the rules; `score` computes the risk score and status; the three routing nodes set the review state.
 
-**Human approval is a workflow state.** A Warning/Failed invoice is stored with `review_status = awaiting_review`. A second LangGraph graph (guard → approve | reject | request_correction | correct) resumes it. Allowed transitions are a small, tested state machine: terminal states (approved, rejected, auto-passed) accept no further action. The durable record of the state is the invoice document in MongoDB, not an in-memory graph checkpoint, so it survives restarts.
+**Human approval is a workflow state.** A Warning/Failed invoice is stored with `review_status = awaiting_review`. A second LangGraph graph (guard → approve | reject | request_correction | correct) resumes it. Allowed transitions are a small, tested state machine: terminal states (approved, rejected, superseded, auto-passed) accept no further action. The durable record of the state is the invoice document in MongoDB, not an in-memory graph checkpoint, so it survives restarts.
+
+### Review workflow: how it matches a finance team
+
+| Situation | What the reviewer does | What the system enforces |
+|---|---|---|
+| The scan misread a value | **Fix a reading error** | The only reason is "OCR/extraction misread — matches original document", plus a note and a confirmation that it was checked against the original. All checks re-run. The trail keeps reason, confirmation, reviewer and old → new values |
+| The document itself is wrong (e.g. another vendor GSTIN, wrong total) | **Ask vendor to reissue** (note says what to fix) | The invoice becomes *Correction requested*, leaves the queue, stays in history. It is never edited into shape |
+| The vendor sends the corrected invoice | Upload it | Same vendor + same invoice number as a correction-requested one: the old invoice becomes *Superseded*, the new one is audited fresh and shows "Reissue of …"; both trails record it. A legitimate reissue is not flagged as a duplicate, and superseded invoices are not counted in vendor spend or the dashboard total |
+| The reviewer accepts the findings | **Approve anyway** | A written reason is required for Warning/Failed and is stored (marked as an override). Passed invoices need no review |
+
+A correction cannot silently clear a **Vendor GSTIN changed** finding: the check re-runs against the vendor's GSTIN history (including the vendor name the invoice was first read with, so renaming the vendor does not dodge it). It clears only when the new GSTIN matches that history.
+
 
 **Audit trail integrity.** Events are append-only at the application level (the repository exposes no update or delete for events), and each event stores a SHA-256 hash chained to the previous event of that invoice. `verify_event_chain` detects any edited event. This is tamper-*evidence*; it is not database-enforced immutability.
 
@@ -133,11 +145,11 @@ pip install pytest httpx          # or: pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**285 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
+**312 tests pass** (Python 3.14.2, Windows 11). They cover the audit rules and risk-score boundaries, GSTIN checksum (including every single-character typo of three valid GSTINs), duplicate detection, vendor anomaly rules, the LangGraph workflow (retry, fallback, routing), the review state machine, audit-trail integrity, corrections, batches and CSV reports, and the API. MongoDB is replaced by `mongomock`, and the LLM/OCR by scripted fakes.
 
 The first 57 tests were written against the original code *before* any refactoring and still pass. One of them (`test_well_formed_gstin_is_accepted`) listed the placeholder `29ABCDE1234F1Z5` as valid; it is well-formed but fails the checksum, so the test was updated when checksum validation was added.
 
-There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 285.
+There is also an optional browser walkthrough (`cd frontend && npm run e2e`, needs the backend in demo mode and an installed Edge/Chrome). It is not part of the 312.
 
 ## Evaluation
 
@@ -179,6 +191,14 @@ Sign-in and sign-up (light and dark), and the phone navigation with the account 
 
 <img src="docs/screenshots/mobile-login.png" alt="Login on mobile" width="180"> <img src="docs/screenshots/mobile-nav-more-dark.png" alt="Mobile More menu with name and Log out, dark" width="180"> <img src="docs/screenshots/mobile-invoice-detail.png" alt="Invoice detail on mobile" width="180"> <img src="docs/screenshots/mobile-invoice-detail-dark.png" alt="Invoice detail on mobile, dark" width="180">
 
+Review actions on the invoice page (each with a one-line explanation), on desktop and on a phone, light and dark:
+
+| | |
+|---|---|
+| ![Review actions](docs/screenshots/review-actions.png) | ![Review actions, dark mode](docs/screenshots/review-actions-dark.png) |
+
+<img src="docs/screenshots/mobile-review-actions.png" alt="Review actions on mobile, light" width="180"> <img src="docs/screenshots/mobile-review-actions-dark.png" alt="Review actions on mobile, dark" width="180"> <img src="docs/screenshots/mobile-fix-reading-error.png" alt="Fix a reading error form on mobile, light" width="180"> <img src="docs/screenshots/correction-requested.png" alt="Invoice waiting for the vendor's reissue" width="180">
+
 The layout is responsive; on desktop and tablet the navigation is a sticky top bar (the last three items fold into a More menu below 1024px), and on a phone it becomes a bottom bar with a More sheet (light and dark):
 
 <img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on mobile, light" width="200"> <img src="docs/screenshots/mobile-dashboard-dark.png" alt="Dashboard on mobile, dark" width="200"> <img src="docs/screenshots/mobile-review-queue.png" alt="Review queue on mobile, light" width="200"> <img src="docs/screenshots/mobile-review-queue-dark.png" alt="Review queue on mobile, dark" width="200">
@@ -190,9 +210,9 @@ The layout is responsive; on desktop and tablet the navigation is a sticky top b
 | POST | `/api/invoices/audit` | Upload and audit one invoice |
 | GET | `/api/invoices?status=passed\|warning\|failed&review_status=&q=` | List / filter invoices |
 | GET | `/api/invoices/{id}` | Detail: findings, fields, extraction evidence, audit-trail events |
-| GET | `/api/review-queue` | Warning/Failed invoices awaiting a human |
-| POST | `/api/invoices/{id}/review` | `{action: approve\|reject\|request_correction, note}` |
-| POST | `/api/invoices/{id}/corrections` | `{updates: {field: value}, note}`: corrects fields and re-runs all checks |
+| GET | `/api/review-queue` | Warning/Failed invoices awaiting a reviewer (not those waiting for a vendor reissue) |
+| POST | `/api/invoices/{id}/review` | `{action: approve\|reject\|request_correction, note}`; the note is the required reason for approving a Warning/Failed invoice, rejecting, or asking the vendor to reissue |
+| POST | `/api/invoices/{id}/corrections` | `{updates: {field: value}, note, reason: "extraction_misread", confirmed: true}`: fixes reading errors and re-runs all checks (422 without the reason, the confirmation and a note) |
 | GET | `/api/history` | Audit events across all invoices |
 | GET | `/api/vendors`, `/api/vendors/{key}`, `/api/vendors/anomalies` | Vendor profiles and anomaly flags |
 | POST | `/api/batches` | Upload many invoices; `GET /api/batches/{id}/report.csv` for the exception report |
@@ -217,7 +237,7 @@ backend/audit_agent/
   repository.py   the only module that touches MongoDB (hash-chained events)
   seed_demo.py    manual demo-account + sample-data seed (no default password)
   legacy/         original chat and database helpers, kept for the chat feature
-backend/tests/    285 tests
+backend/tests/    312 tests
 frontend/         React + Vite + Tailwind UI
 render.yaml, render-build.sh, DEPLOY.md   Render deployment (one free web service)
 docs/screenshots/ screenshots used above (light and dark)
