@@ -6,7 +6,7 @@ import { dateTime, label } from '../format'
 import EmptyActions from '../components/EmptyActions'
 import { Card, Empty, ErrorBox, PageHeader, Spinner, Td, Th } from '../components/ui'
 
-const ACTIONS = ['audited', 'approved', 'rejected', 'correction_requested', 'fields_corrected']
+const ACTIONS = ['audited', 'approved', 'rejected', 'correction_requested', 'fields_corrected', 'superseded', 'reissue_linked']
 const PAGE = 50
 
 const ACTION_PILL = {

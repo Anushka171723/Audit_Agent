@@ -106,10 +106,11 @@ export default function Dashboard() {
 
   const c = all.data?.counts
   const total = c?.total || 0
-  const byCurrency = totalsByCurrency(all.data?.items || [])
+  const counted = (all.data?.items || []).filter((i) => i.review_status !== 'superseded')   // a replaced invoice is not counted twice
+  const byCurrency = totalsByCurrency(counted)
   const amount = byCurrency.INR || 0   // rupees only: other currencies are never added in
   const others = otherCurrencies(byCurrency)
-  const inrCount = (all.data?.items || []).filter((i) => (i.currency || 'INR') === 'INR').length
+  const inrCount = counted.filter((i) => (i.currency || 'INR') === 'INR').length
   const pct = (n) => (total ? `${Math.round((n / total) * 100)}% of all invoices` : 'No invoices yet')
   const waiting = c?.awaiting_review || 0
 

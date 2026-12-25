@@ -59,29 +59,37 @@ await shot('03-review-queue', { fullPage: true })
 
 // approve from the queue (modal + note)
 const rowsBefore = await page.locator('tbody tr').count()
-await page.getByRole('button', { name: 'Approve' }).first().click()
-await page.getByLabel('Note').fill('Verified against PO')
-await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click()
+await page.getByRole('button', { name: 'Approve anyway' }).first().click()
+await page.getByLabel(/Reason/).fill('Verified against PO')
+await page.getByRole('dialog').getByRole('button', { name: 'Approve anyway' }).click()
 await page.waitForFunction((n) => document.querySelectorAll('tbody tr').length === n - 1, rowsBefore, { timeout: 10000 })
 log('approved from queue; rows now', await page.locator('tbody tr').count())
 
-// reject without a note must show the API error
+// a decision without a reason is blocked: the button stays disabled until the reason is typed
 await page.getByRole('button', { name: 'Reject' }).first().click()
-await page.getByRole('dialog').getByRole('button', { name: 'Reject' }).click()
-await page.getByRole('alert').waitFor()
-log('reject w/o note error:', await page.getByRole('alert').innerText())
+log('reject w/o reason blocked (button disabled):', await page.getByRole('dialog').getByRole('button', { name: 'Reject' }).isDisabled())
 await page.getByRole('button', { name: 'Cancel' }).click()
+
+// ask the vendor to reissue: the invoice leaves the review queue
+const rowsNow = await page.locator('tbody tr').count()
+await page.getByRole('button', { name: 'Ask vendor' }).last().click()
+await page.getByLabel(/What must the vendor fix/).fill('Total omits GST, please reissue')
+await page.getByRole('dialog').getByRole('button', { name: 'Ask vendor to reissue' }).click()
+await page.waitForFunction((n) => document.querySelectorAll('tbody tr').length === n - 1, rowsNow, { timeout: 10000 })
+log('asked vendor to reissue; queue rows now', await page.locator('tbody tr').count())
 
 // invoice detail with total mismatch -> correct it
 await page.getByRole('link', { name: 'SMP-2001' }).click()
-await page.getByText('Findings').waitFor()
+await page.getByRole('heading', { name: /Findings/ }).waitFor()
 log('detail findings:', await page.getByText('Total doesn\u2019t add up').count() > 0)
 await shot('04-invoice-detail', { fullPage: true })
-await page.getByRole('button', { name: 'Correct fields' }).click()
+await page.getByRole('button', { name: 'Fix a reading error' }).click()
 await page.getByLabel('Total', { exact: true }).fill('47200')
+await page.getByLabel(/Reason/).last().selectOption('extraction_misread')
 await page.getByLabel(/Note/).last().fill('Total omitted GST')
+await page.getByLabel(/I checked this against the original/).check()
 await page.getByRole('button', { name: /Save & re-run/ }).click()
-await page.getByText('Fields corrected, checks re-run').waitFor({ timeout: 10000 })
+await page.getByText('Reading error fixed, checks re-run').waitFor({ timeout: 10000 })
 log('after correction status:', await page.locator('h1').innerText())
 await shot('05-after-correction', { fullPage: true })
 

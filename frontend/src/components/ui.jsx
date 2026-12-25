@@ -14,6 +14,7 @@ const REVIEW = {
   correction_requested: 'bg-card text-body ring-line',
   approved: 'bg-subtle text-body ring-line',
   rejected: 'bg-subtle text-body ring-line',
+  superseded: 'bg-subtle text-muted ring-line',
 }
 const REVIEW_TEXT = {
   auto_passed: 'No review needed',
@@ -21,6 +22,7 @@ const REVIEW_TEXT = {
   correction_requested: 'Correction requested',
   approved: 'Approved',
   rejected: 'Rejected',
+  superseded: 'Superseded',
 }
 const chip = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap'
 

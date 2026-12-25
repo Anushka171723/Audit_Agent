@@ -13,9 +13,11 @@ const EVENT_TEXT = {
   approved: 'Approved',
   rejected: 'Rejected',
   correction_requested: 'Correction requested',
-  fields_corrected: 'Fields corrected, checks re-run',
+  fields_corrected: 'Reading error fixed, checks re-run',
+  superseded: 'Superseded by the vendor\u2019s reissue',
+  reissue_linked: 'Linked as a reissue',
 }
-const EVENT_DOT = { audited: 'bg-muted', approved: 'bg-ok', rejected: 'bg-bad', correction_requested: 'bg-warn', fields_corrected: 'bg-info' }
+const EVENT_DOT = { audited: 'bg-muted', approved: 'bg-ok', rejected: 'bg-bad', correction_requested: 'bg-warn', fields_corrected: 'bg-info', superseded: 'bg-muted', reissue_linked: 'bg-info' }
 const GROUNDING = {
   found: ['Found', 'bg-ok-soft text-ok-text', 'Found in the scanned text'],
   not_found: ['Not found', 'bg-warn-soft text-warn-text', 'This value could not be located in the scanned text'],
@@ -57,6 +59,10 @@ function Timeline({ events, chain }) {
               {!e.previous_status && e.new_status && <> · {label(e.new_status)}</>}
             </div>
             {e.note && <p className="mt-1 rounded bg-subtle px-2 py-1 text-sm text-body">“{e.note}”</p>}
+            {e.details?.override && <p className="mt-1 text-xs font-medium text-warn-text">Approved over audit findings (override)</p>}
+            {e.details?.reason && (
+              <p className="mt-1 text-xs text-body"><b>Reason:</b> {e.details.reason}{e.details.confirmed_against_original && ' · checked against the original document'}</p>
+            )}
             {e.details?.changed_fields && (
               <ul className="mt-1 space-y-0.5 text-xs text-body">
                 {Object.entries(e.details.changed_fields).map(([f, v]) => (
@@ -78,8 +84,11 @@ function Timeline({ events, chain }) {
 function CorrectionForm({ invoice, onDone, onClose }) {
   const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map(([k]) => [k, invoice[k] ?? ''])))
   const [note, setNote] = useState('')
+  const [reason, setReason] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const ready = reason === 'extraction_misread' && confirmed && note.trim().length > 0
 
   const submit = async (e) => {
     e.preventDefault()
@@ -90,13 +99,16 @@ function CorrectionForm({ invoice, onDone, onClose }) {
       if (String(now) !== String(before)) updates[k] = numeric ? Number(now) : now
     })
     setBusy(true); setError('')
-    try { onDone(await api.correct(invoice.id, updates, note)); onClose() }
+    try { onDone(await api.correct(invoice.id, updates, note, reason, confirmed)); onClose() }
     catch (err) { setError(err.message) } finally { setBusy(false) }
   }
 
   return (
     <form onSubmit={submit} className="space-y-3 border-t border-line pt-4">
-      <p className="text-sm font-medium text-heading">Correct fields <span className="font-normal text-muted">· checks re-run and the change is logged</span></p>
+      <div>
+        <p className="text-sm font-medium text-heading">Fix a reading error</p>
+        <p className="text-xs text-muted">Only for values the scan misread. If the document itself is wrong, ask the vendor to reissue it. Checks re-run and the change is logged.</p>
+      </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         {FIELDS.map(([k, text, numeric]) => (
           <label key={k} className="text-xs font-medium text-body">
@@ -107,12 +119,22 @@ function CorrectionForm({ invoice, onDone, onClose }) {
             />
           </label>
         ))}
-        <label className="col-span-2 text-xs font-medium text-body md:col-span-3 lg:col-span-5">Note (why?)
-          <input value={note} onChange={(e) => setNote(e.target.value)} className="mt-0.5 w-full rounded-md border border-line bg-card px-2 py-1.5 text-sm font-normal focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent" />
+        <label className="col-span-2 text-xs font-medium text-body md:col-span-3 lg:col-span-5">Reason (required)
+          <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-0.5 w-full rounded-md border border-line bg-card px-2 py-1.5 text-sm font-normal text-heading focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent">
+            <option value="">Choose a reason…</option>
+            <option value="extraction_misread">OCR/extraction misread — matches original document</option>
+          </select>
+        </label>
+        <label className="col-span-2 text-xs font-medium text-body md:col-span-3 lg:col-span-5">Note (required): what was misread, and what does the original show?
+          <input value={note} onChange={(e) => setNote(e.target.value)} className="mt-0.5 w-full rounded-md border border-line bg-card px-2 py-1.5 text-sm font-normal text-heading focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent" />
         </label>
       </div>
+      <label className="flex items-start gap-2 text-sm text-heading">
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--c-accent)]" />
+        <span>I checked this against the original invoice document.</span>
+      </label>
       <ErrorBox message={error} />
-      <div className="flex gap-2"><Button variant="primary" type="submit" disabled={busy}>{busy ? 'Re-running checks…' : 'Save & re-run checks'}</Button><Button type="button" onClick={onClose}>Cancel</Button></div>
+      <div className="flex gap-2"><Button variant="primary" type="submit" disabled={busy || !ready}>{busy ? 'Re-running checks…' : 'Save & re-run checks'}</Button><Button type="button" onClick={onClose}>Cancel</Button></div>
     </form>
   )
 }
@@ -160,6 +182,8 @@ export default function InvoiceDetail() {
         <div className="min-w-0">
           <h1 className="break-all text-2xl font-semibold text-heading">{i.invoice_no || <span className="text-muted">No invoice number</span>}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={i.audit_status} /> <ReviewBadge status={i.review_status} /> {i.is_sample && <SampleTag />}</div>
+          {i.reissue_of_invoice && <p className="mt-2 text-sm text-body">Reissue of <Link className="font-medium text-accent-text hover:underline" to={`/invoices/${i.reissue_of_invoice.id}`}>{i.reissue_of_invoice.invoice_no || 'the earlier invoice'}</Link>. Audited fresh.</p>}
+          {i.superseded_by_invoice && <p className="mt-2 text-sm text-body">Superseded by the vendor’s reissue: <Link className="font-medium text-accent-text hover:underline" to={`/invoices/${i.superseded_by_invoice.id}`}>{i.superseded_by_invoice.invoice_no || 'the new invoice'}</Link>.</p>}
           <p className="mt-2 flex min-w-0 items-center gap-1.5 text-sm text-muted">
             <span className="max-w-[55%] shrink-0 truncate" title={i.vendor || ''}>{i.vendor || 'Unknown vendor'}</span>
             <span aria-hidden="true">·</span>
@@ -173,13 +197,11 @@ export default function InvoiceDetail() {
       <Card className="mb-6">
         {open ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm font-medium text-heading">{i.review_status === 'correction_requested' ? 'Correction requested. Fix the fields, or reject.' : 'Waiting for your decision.'}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <ReviewActions invoice={i} onDone={refresh} allow={i.review_status === 'correction_requested' ? ['reject'] : undefined} />
-                {!editing && <Button onClick={() => setEditing(true)}>Correct fields</Button>}
-              </div>
-            </div>
+            <p className="text-sm font-medium text-heading">{i.review_status === 'correction_requested'
+              ? 'Waiting for the vendor. Upload their corrected invoice (same vendor, same invoice number) and it is linked here automatically.'
+              : 'Waiting for your decision.'}</p>
+            <ReviewActions describe invoice={i} onDone={refresh} onFix={() => setEditing(true)} fixing={editing}
+              allow={i.review_status === 'correction_requested' ? ['reject'] : undefined} />
             {editing && <CorrectionForm invoice={i} onDone={refresh} onClose={() => setEditing(false)} />}
           </div>
         ) : (

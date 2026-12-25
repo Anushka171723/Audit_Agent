@@ -83,7 +83,7 @@ export default function Inbox() {
                     {tab !== 'review' && <Td className="hidden !px-3 lg:table-cell"><ReviewBadge status={i.review_status} /></Td>}
                     <Td className="hidden whitespace-nowrap !px-3 lg:table-cell">
                       {tab === 'review'
-                        ? <ReviewActions compact invoice={i} onDone={list.reload} allow={i.review_status === 'correction_requested' ? ['reject'] : undefined} />
+                        ? <ReviewActions compact invoice={i} onDone={list.reload} />
                         : <span className="text-xs text-muted">{dateTime(i.created_at)}</span>}
                     </Td>
                   </tr>
@@ -93,9 +93,6 @@ export default function Inbox() {
           </div>
         )}
       </Card>
-      {tab === 'review' && rows.some((i) => i.review_status === 'correction_requested') && (
-        <p className="mt-3 text-xs text-muted">Corrections are made on the invoice page.</p>
-      )}
     </>
   )
 }

@@ -64,7 +64,7 @@ export const api = {
   },
   batches: () => request('/api/batches'),
   review: (id, action, note) => request(`/api/invoices/${id}/review`, { method: 'POST', body: { action, note } }),
-  correct: (id, updates, note) => request(`/api/invoices/${id}/corrections`, { method: 'POST', body: { updates, note } }),
+  correct: (id, updates, note, reason, confirmed) => request(`/api/invoices/${id}/corrections`, { method: 'POST', body: { updates, note, reason, confirmed } }),
   vendors: () => request('/api/vendors'),
   vendor: (key) => request(`/api/vendors/${encodeURIComponent(key)}`),
   anomalies: () => request('/api/vendors/anomalies'),
