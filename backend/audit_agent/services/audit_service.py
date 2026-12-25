@@ -55,7 +55,7 @@ class AuditService:
     # ------------------------------------------------------------------ pipeline
     def _run(self, state: AuditState) -> AuditState:
         """Run the LangGraph audit workflow: OCR -> extraction (retry) -> checks -> score -> route."""
-        result = self.graph.invoke(state)
+        result = self.graph.invoke({**state, "check_reissue": True})
         gate = result.get("gate")
         if gate and not gate["is_invoice"]:  # rejected: nothing is persisted, queued or counted
             from ..extraction.doc_gate import GateResult, NotAnInvoice
@@ -84,6 +84,8 @@ class AuditService:
             "original_extracted": {k: copy.deepcopy(extracted.get(k)) for k in EXTRACTED_FIELDS},
             "corrections_count": 0,
         })
+        reissue = state.get("reissue_of")
+        doc["reissue_of"] = reissue["invoice_id"] if reissue else None
         doc = self.repo.insert_invoice(doc)
         self.repo.add_event(
             invoice_id=doc["_id"], actor=actor, action="audited", previous_status=None,
@@ -93,7 +95,27 @@ class AuditService:
                      "extraction_method": state.get("extraction_method"),
                      "duplicate_of": (doc.get("duplicate_of") or {}).get("invoice_id")},
         )
+        if reissue:  # after "audited", so each trail reads in the order things happened
+            self._link_reissue(doc, reissue, actor)
         return doc
+
+
+    def _link_reissue(self, new: dict, old: dict, actor: str) -> None:
+        """The vendor reissued a correction-requested invoice: the old one is superseded, the new one stands on its
+        own (it was audited fresh). Both audit trails say so."""
+        old_id = old["invoice_id"]
+        before = self.repo.get_invoice(old_id)
+        self.repo.update_invoice(old_id, {"review_status": "superseded", "superseded_by": new["_id"]})
+        self.repo.add_event(
+            invoice_id=old_id, actor=actor, action="superseded", previous_status=before["review_status"],
+            new_status="superseded", note=f"Replaced by the vendor's reissue ({new.get('invoice_no') or new['_id']})",
+            details={"superseded_by": new["_id"], "superseded_by_invoice_no": new.get("invoice_no", "")},
+        )
+        self.repo.add_event(
+            invoice_id=new["_id"], actor=actor, action="reissue_linked", previous_status=new["review_status"],
+            new_status=new["review_status"], note=f"Reissue of {old.get('invoice_no') or old_id}",
+            details={"reissue_of": old_id, "reissue_of_invoice_no": old.get("invoice_no", "")},
+        )
 
 
 def save_upload(upload_dir: Path, filename: str, data: bytes) -> str:

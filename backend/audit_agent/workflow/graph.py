@@ -35,6 +35,8 @@ class ReviewState(AuditState, total=False):
     reviewer: str
     note: str
     updates: dict
+    reason: str
+    confirmed: bool
     current_review_status: str
     current_audit_status: str
     changed_fields: dict
@@ -97,7 +99,8 @@ def coerce_updates(updates: dict) -> dict:
 def build_review_graph(deps: Deps):
     def guard(state: ReviewState) -> dict:
         check_transition(state["current_review_status"], state["action"],
-                         audit_status=state["current_audit_status"], note=state.get("note", ""))
+                         audit_status=state["current_audit_status"], note=state.get("note", ""),
+                         reason=state.get("reason", ""), confirmed=bool(state.get("confirmed")))
         return {}
 
     def decide(state: ReviewState) -> dict:

@@ -8,7 +8,8 @@ from ..repository import Repository
 from ..rules.audit import fired_rules
 from ..workflow.graph import ReviewState, build_review_graph
 from ..workflow.nodes import EXTRACTED_FIELDS, Deps, result_fields
-from ..workflow.review_state import TransitionError
+from ..repository import vendor_key
+from ..workflow.review_state import CORRECTION_REASON_LABEL, TransitionError
 
 EVENT_NAME = {"approve": "approved", "reject": "rejected", "request_correction": "correction_requested"}
 
@@ -19,14 +20,15 @@ class ReviewService:
         self.graph = build_review_graph(deps)
 
     def act(self, invoice_id: str, action: str, *, reviewer: str, note: str = "",
-            updates: dict | None = None) -> dict:
+            updates: dict | None = None, reason: str = "", confirmed: bool = False) -> dict:
         doc = self.repo.get_invoice(invoice_id)
         if doc is None:
             raise LookupError("Invoice not found")
 
         state: ReviewState = {
             "action": action, "reviewer": reviewer, "note": (note or "").strip(),
-            "updates": updates or {},
+            "updates": updates or {}, "reason": reason or "", "confirmed": bool(confirmed),
+            "history_vendor_keys": [vendor_key((doc.get("original_extracted") or {}).get("vendor"))],
             "current_review_status": doc["review_status"], "current_audit_status": doc["audit_status"],
             "extracted": {k: copy.deepcopy(doc.get(k)) for k in EXTRACTED_FIELDS} | {"audit_flags": []},
             "raw_text": doc.get("raw_text", ""), "carried_flags": doc.get("carried_flags", []),
@@ -43,7 +45,10 @@ class ReviewService:
         self.repo.add_event(
             invoice_id=invoice_id, actor=reviewer, action=EVENT_NAME[action],
             previous_status=previous_review, new_status=result["review_status"], note=state["note"],
-            details={"audit_status": previous_audit, "risk_score": doc["risk_score"]},
+            details={"audit_status": previous_audit, "risk_score": doc["risk_score"],
+                     # approving over audit findings is an override: the reason is the note above
+                     **({"override": True, "override_reason": state["note"]}
+                        if action == "approve" and previous_audit != "passed" else {})},
         )
         return self.repo.get_invoice(invoice_id)
 
@@ -71,6 +76,9 @@ class ReviewService:
                 "risk_score_before": doc["risk_score"], "risk_score_after": result["audit"]["risk_score"],
                 "rules_fired": fired_rules(result["audit"]["issues"]),
                 "checks_rerun": True,
+                "reason": CORRECTION_REASON_LABEL,
+                "confirmed_against_original": True,
+                "reviewer": reviewer,
             },
         )
         return self.repo.get_invoice(doc["_id"])

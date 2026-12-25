@@ -140,7 +140,7 @@ def test_logout_when_not_logged_in_is_harmless(anon_client):
 def test_audit_trail_records_the_session_name_not_a_client_supplied_one(app):
     ann = make_logged_in_client(app, {"name": "Ann", "email": "ann@example.test", "password": SECRET_PASSWORD})
     inv = upload(ann, clean_invoice(invoice_no="ID-1", total=5.0)).json()  # a Warning: waits for review
-    r = ann.post(f"/api/invoices/{inv['id']}/review", json={"action": "approve", "reviewer": "Mallory"},
+    r = ann.post(f"/api/invoices/{inv['id']}/review", json={"action": "approve", "reviewer": "Mallory", "note": "checked"},
                  headers={"X-Reviewer": "Eve"})
     assert r.status_code == 200
     assert [e["actor"] for e in r.json()["events"]] == ["Ann", "Ann"]
@@ -151,7 +151,7 @@ def test_different_users_are_recorded_under_their_own_names_and_share_the_data(a
     bob = make_logged_in_client(app, {"name": "Bob", "email": "bob@example.test", "password": SECRET_PASSWORD})
     inv = upload(ann, clean_invoice(invoice_no="SH-1", total=5.0)).json()
     assert bob.get(f"/api/invoices/{inv['id']}").status_code == 200  # data is shared across users for now
-    r = bob.post(f"/api/invoices/{inv['id']}/review", json={"action": "approve"})
+    r = bob.post(f"/api/invoices/{inv['id']}/review", json={"action": "approve", "note": "checked"})
     assert [e["actor"] for e in r.json()["events"]] == ["Ann", "Bob"]
 
 

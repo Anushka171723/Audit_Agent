@@ -154,7 +154,7 @@ class Repository:
             clauses.append({"vendor_key": key})
         if not clauses:
             return []
-        query: dict = {"$or": clauses, "review_status": {"$ne": "rejected"}}
+        query: dict = {"$or": clauses, "review_status": {"$nin": ["rejected", "superseded"]}}
         if exclude_id:
             query["_id"] = {"$ne": exclude_id}
         if before_seq is not None:
@@ -166,12 +166,22 @@ class Repository:
         """Prior, non-rejected invoices of a vendor (the baseline for anomaly rules), oldest first."""
         if not key:
             return []
-        query: dict = {"vendor_key": key, "review_status": {"$ne": "rejected"}}
+        query: dict = {"vendor_key": key, "review_status": {"$nin": ["rejected", "superseded"]}}
         if exclude_id:
             query["_id"] = {"$ne": exclude_id}
         if before_seq is not None:
             query["ingest_seq"] = {"$lt": before_seq}
         return list(self.invoices.find(query).sort("ingest_seq", 1))
+
+    def find_reissue_target(self, record: dict) -> dict | None:
+        """The correction-requested invoice (same vendor, same invoice number) that `record` reissues, if any.
+        If several wait, the most recent one is replaced."""
+        key = vendor_key(record.get("vendor"))
+        number = str(record.get("invoice_no") or "").strip().lower()
+        if not key or not number:
+            return None
+        waiting = self.invoices.find({"vendor_key": key, "review_status": "correction_requested"}).sort("ingest_seq", -1)
+        return next((d for d in waiting if str(d.get("invoice_no") or "").strip().lower() == number), None)
 
     def all_vendor_keys(self) -> list[str]:
         return sorted(k for k in self.invoices.distinct("vendor_key") if k)

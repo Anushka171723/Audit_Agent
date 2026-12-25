@@ -60,6 +60,10 @@ class AuditState(TypedDict, total=False):
     audit_status: str
     review_status: str
     gate: dict
+    # reissue linking (first audit only) and vendor-history widening (corrections)
+    check_reissue: bool
+    reissue_of: Optional[dict]
+    history_vendor_keys: list
 
 
 @dataclass
@@ -159,12 +163,21 @@ def prepare_node(state: AuditState, deps: Deps) -> dict:
     validation_errors = [] if state.get("extraction_method") == "manual_correction" \
         else invoice_validation_errors(extracted, raw_text)
 
+    # A vendor's reissue of a correction-requested invoice replaces it: the old one is neither a duplicate of
+    # the new one nor part of the vendor's baseline.
+    target = deps.repo.find_reissue_target(extracted) if state.get("check_reissue") else None
+    reissue_of = ({"invoice_id": target["_id"], "invoice_no": target.get("invoice_no", "")} if target else None)
+    replaced = target["_id"] if target else None
+
     # Duplicate detection against stored invoices (pure rule, candidates from the repository)
-    duplicate = find_duplicate(extracted, deps.repo.duplicate_candidates(extracted, exclude_id, state.get("before_seq")))
+    candidates = [c for c in deps.repo.duplicate_candidates(extracted, exclude_id, state.get("before_seq"))
+                  if c["_id"] != replaced]
+    duplicate = find_duplicate(extracted, candidates)
     if duplicate and "duplicate_candidate" not in extracted["audit_flags"]:
         extracted["audit_flags"].append("duplicate_candidate")
 
-    vendor_issues = _vendor_issues(extracted, deps, exclude_id, state.get("before_seq"))
+    vendor_issues = _vendor_issues(extracted, deps, exclude_id, state.get("before_seq"),
+                                   extra_keys=state.get("history_vendor_keys") or (), skip_id=replaced)
     evidence = state.get("evidence") or field_evidence(extracted, raw_text)
 
     return {
@@ -177,11 +190,22 @@ def prepare_node(state: AuditState, deps: Deps) -> dict:
                       if duplicate else None),
         "vendor_issues": vendor_issues,
         "evidence": evidence,
+        "reissue_of": reissue_of,
     }
 
 
-def _vendor_issues(extracted: dict, deps: Deps, exclude_id: Optional[str], before_seq: Optional[int]) -> list[dict]:
-    history = deps.repo.vendor_history(vendor_key(extracted.get("vendor")), exclude_id, before_seq)
+def _vendor_issues(extracted: dict, deps: Deps, exclude_id: Optional[str], before_seq: Optional[int],
+                   extra_keys=(), skip_id: Optional[str] = None) -> list[dict]:
+    """Vendor rules against the vendor's history. A correction also sees the history of the vendor name the
+    invoice was first read with, so editing the vendor name cannot be used to slip past "GSTIN changed"."""
+    seen: set = set()
+    history: list[dict] = []
+    for key in dict.fromkeys(k for k in (vendor_key(extracted.get("vendor")), *extra_keys) if k):
+        for past in deps.repo.vendor_history(key, exclude_id, before_seq):
+            if past["_id"] != skip_id and past["_id"] not in seen:
+                seen.add(past["_id"])
+                history.append(past)
+    history.sort(key=lambda h: h.get("ingest_seq", 0))
     return evaluate_vendor_rules(extracted, history)
 
 

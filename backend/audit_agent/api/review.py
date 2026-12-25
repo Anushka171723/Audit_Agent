@@ -21,11 +21,15 @@ class ReviewRequest(BaseModel):
 class CorrectionRequest(BaseModel):
     updates: dict
     note: str = Field("", max_length=2000)
+    reason: str = Field("", max_length=100)        # must be "extraction_misread"
+    confirmed: bool = False                        # "I checked this against the original invoice document"
 
 
-def _run(c: Container, invoice_id: str, action: str, reviewer: str, note: str, updates: dict | None = None):
+def _run(c: Container, invoice_id: str, action: str, reviewer: str, note: str, updates: dict | None = None,
+         reason: str = "", confirmed: bool = False):
     try:
-        doc = c.review.act(invoice_id, action, reviewer=reviewer, note=note, updates=updates)
+        doc = c.review.act(invoice_id, action, reviewer=reviewer, note=note, updates=updates,
+                           reason=reason, confirmed=confirmed)
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
     except TransitionError as error:
@@ -36,8 +40,8 @@ def _run(c: Container, invoice_id: str, action: str, reviewer: str, note: str, u
 @router.get("/review-queue")
 def review_queue(skip: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
                  c: Container = Depends(get_container)):
-    """Invoices waiting on a human: Warning/Failed audits that have not been decided yet."""
-    filters = {"review_status": "awaiting_review,correction_requested"}
+    """Invoices waiting on a reviewer: Warning/Failed audits that have not been decided yet."""
+    filters = {"review_status": "awaiting_review"}   # correction-requested invoices wait for the vendor, not for a reviewer
     items = c.repo.list_invoices(skip=skip, limit=limit, **filters)
     return {"items": [invoice_summary(d) for d in items], "total": c.repo.count_invoices(**filters)}
 
@@ -51,4 +55,4 @@ def review_invoice(invoice_id: str, body: ReviewRequest, user: dict = Depends(re
 @router.post("/invoices/{invoice_id}/corrections")
 def correct_invoice(invoice_id: str, body: CorrectionRequest, user: dict = Depends(require_user),
                     c: Container = Depends(get_container)):
-    return _run(c, invoice_id, "correct", user["name"], body.note, body.updates)
+    return _run(c, invoice_id, "correct", user["name"], body.note, body.updates, body.reason, body.confirmed)
