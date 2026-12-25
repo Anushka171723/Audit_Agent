@@ -27,45 +27,6 @@ function ThemeToggle({ theme, onToggle, className = '' }) {
   )
 }
 
-/** Small status pill (just a dot when the sidebar is collapsed). Details open on hover or click, in plain language. */
-function StatusPill({ health, className = '', dotOnly = false, side = 'top' }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  useEffect(() => {
-    const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false)
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [])
-  if (!health) return null
-
-  const offline = health.offline
-  const text = offline ? 'Offline' : health.demo_mode ? 'Demo mode' : 'Live'
-  const dot = offline ? 'bg-bad' : 'bg-sidebar-accent'
-  const lines = offline
-    ? ['The app cannot reach its server.', 'Start the backend, then refresh this page.']
-    : [
-        health.demo_mode ? 'Your data is kept in memory and clears when the app restarts. Nothing is saved to a database.' : 'Your invoices are saved to your database.',
-        health.llm_enabled ? 'Invoice reading: AI-assisted.' : 'Invoice reading: standard (AI assist is off).',
-      ]
-  const pos = side === 'right' ? 'left-full bottom-0 ml-3' : side === 'below' ? 'right-0 top-full mt-2' : 'bottom-full left-0 mb-2'
-
-  return (
-    <div ref={ref} className={`relative ${className}`} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={text} className={dotOnly
-        ? 'inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10'
-        : 'inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-sidebar-text ring-1 ring-inset ring-white/10 hover:bg-white/10'}>
-        <span className={`h-2 w-2 rounded-full ${dot}`} />{!dotOnly && text}
-      </button>
-      {open && (
-        <div role="tooltip" className={`absolute z-40 w-64 rounded-lg bg-card p-3 text-xs leading-relaxed text-body shadow-lg ring-1 ring-line ${pos}`}>
-          <p className="mb-1 font-semibold text-heading">{text}</p>
-          {lines.map((l) => <p key={l} className="mt-1">{l}</p>)}
-        </div>
-      )}
-    </div>
-  )
-}
-
 function Avatar({ name, className = '' }) {
   const initial = (name || '').trim().charAt(0).toUpperCase()
   return (
@@ -203,7 +164,6 @@ export default function Layout() {
             <TopMore items={TOP_MORE} pathname={pathname} />
           </nav>
           <div className="flex shrink-0 items-center gap-2">
-            <StatusPill health={health} side="below" />
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <span className="hidden items-center gap-2 pl-1 lg:flex" title={user?.email}>
               <Avatar name={user?.name} className="h-8 w-8" />
@@ -222,7 +182,6 @@ export default function Layout() {
           <Link to="/" aria-label="Go to dashboard" title="Go to dashboard" className="-m-1 flex cursor-pointer items-center gap-2 rounded-lg p-1 hover:bg-white/5"><LogoMark className="h-7 w-7" /><span className="text-sm font-semibold text-white">Invoice Audit</span></Link>
           <div className="flex items-center gap-2">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
-            <StatusPill health={health} side="below" />
           </div>
         </div>
       </header>
