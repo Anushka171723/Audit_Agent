@@ -5,6 +5,11 @@ Upload invoices (PDF or image), extract their fields, run them through **determi
 > **Core principle: deterministic code decides validity; the LLM only extracts and explains.**
 > GST and financial checks, duplicate detection, vendor anomaly rules and risk scoring are plain, tested Python. The language model never decides whether an invoice is valid, and every finding names the exact rule that fired.
 
+**Live demo: https://invoice-audit-agent-klr7.onrender.com**
+
+> The demo runs on a free Render instance, so it sleeps when idle and the first load can take about 50 seconds. OCR is unavailable on the hosted demo: text PDFs and the built-in sample data work, photos and scanned files do not.
+> To try it, register your own account on the login page, or ask the owner for demo credentials (they are not published here).
+
 ![Dashboard](docs/screenshots/dashboard.png)
 
 ## What it does
